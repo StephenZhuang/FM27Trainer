@@ -27,7 +27,7 @@ button.addEventListener("click", async () => {
   status.textContent = "读取中…";
   button.disabled = true;
   try {
-    const snapshot = await invoke("snapshot_preview");
+    const snapshot = await invoke("snapshot_squad");
     status.textContent = `${snapshot.club.name} · ${snapshot.gameDate ?? "未知日期"} · ${snapshot.squad.length} 人`;
     output.textContent = JSON.stringify(snapshot, null, 2);
   } catch (error) {
