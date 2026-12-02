@@ -66,7 +66,7 @@ export function availability(member, thresholds = DEFAULTS) {
 }
 
 // 位置深度图：可打该位置（位置评分 ≥ minRating）的球员按 fit 降序。
-// 入参 squad 元素需带 fit 对象（uid → {position: fit}，见 calculateFits）。
+// 入参 squad 元素需带 fit 对象（{position: fit}，见 calculateFits）。
 export function positionDepth(squad, position, thresholds = DEFAULTS) {
   return squad
     .filter((player) => (player.positionRatings?.[position] ?? 0) >= thresholds.minRating)
