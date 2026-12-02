@@ -1,10 +1,15 @@
+mod game;
+mod snapshot;
+
 use fmlibre_core::{find_game, ArraySource, PlayerIndex, Session};
 use fmlibre_mem::Process;
+use game::AppState;
 use serde::Serialize;
 use serde_json::{json, Value};
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
             snapshot_preview,
             bridge_status,
