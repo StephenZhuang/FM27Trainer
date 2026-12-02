@@ -1985,8 +1985,7 @@ async function ensureCatalog() {
   }
 }
 
-async function initFixtureMode() {
-  const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+async function initFixtureMode(data) {
   lastStatus = "ready";
   derived = deriveState({
     status: "ready",
@@ -2003,12 +2002,15 @@ async function initFixtureMode() {
   renderAll();
 }
 
+// fixture 模式自包含（catalog 内嵌 offline.json），不依赖 Tauri；也用于浏览器直接打开 dev URL 预览。
 async function boot() {
-  await ensureCatalog();
   if (new URLSearchParams(location.search).has("fixture")) {
-    await initFixtureMode();
+    const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+    catalog = data.catalog;
+    await initFixtureMode(data);
     return;
   }
+  await ensureCatalog();
   poller.start();
 }
 boot().catch((error) => console.error(error));
@@ -2081,10 +2083,30 @@ const invoke = window.__TAURI__?.core?.invoke ?? (() => Promise.reject(new Error
 .tag-keep { color: #888; } .tag-loan { color: #64b5f6; }
 ```
 
-- [ ] **Step 7: `src/fixtures/offline.json`（离线样例，字段与真实命令返回一致）**
+- [ ] **Step 7: `src/fixtures/offline.json`（离线样例，字段与真实命令返回一致；`catalog` 为精简目录，使 fixture 模式自包含）**
 
 ```json
 {
+  "catalog": {
+    "positions": ["gk", "sw", "dl", "dc", "dr", "dm", "ml", "mc", "mr", "aml", "amc", "amr", "st", "wbl", "wbr"],
+    "personality": ["adaptability", "ambition", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament", "controversy"],
+    "attributeGroups": [["hidden", ["consistency", "dirtiness", "important_matches", "injury_proneness", "versatility"]]],
+    "roles": [
+      { "key": "cf", "phase": "inPossession", "line": "striker", "keyAttributes": ["finishing", "off_the_ball", "anticipation", "composure"], "otherAttributes": ["technique", "first_touch", "acceleration"] },
+      { "key": "af", "phase": "inPossession", "line": "striker", "keyAttributes": ["finishing", "acceleration", "off_the_ball"], "otherAttributes": ["composure", "technique", "pace"] },
+      { "key": "dlp", "phase": "inPossession", "line": "centralMidfield", "keyAttributes": ["passing", "vision", "decisions", "technique"], "otherAttributes": ["composure", "work_rate", "stamina"] },
+      { "key": "cm", "phase": "inPossession", "line": "centralMidfield", "keyAttributes": ["passing", "tackling", "work_rate", "decisions"], "otherAttributes": ["vision", "stamina", "technique"] },
+      { "key": "bpd", "phase": "inPossession", "line": "centreBack", "keyAttributes": ["marking", "tackling", "heading", "positioning", "jumping_reach", "strength"], "otherAttributes": ["concentration", "anticipation", "composure", "decisions", "bravery", "pace"] },
+      { "key": "s", "phase": "outOfPossession", "line": "striker", "keyAttributes": ["off_the_ball", "anticipation", "acceleration"], "otherAttributes": ["finishing", "composure", "pace"] },
+      { "key": "bwm", "phase": "outOfPossession", "line": "centralMidfield", "keyAttributes": ["tackling", "work_rate", "stamina"], "otherAttributes": ["anticipation", "decisions", "aggression"] },
+      { "key": "dc", "phase": "outOfPossession", "line": "centreBack", "keyAttributes": ["marking", "tackling", "positioning", "concentration"], "otherAttributes": ["heading", "strength", "anticipation", "bravery"] }
+    ],
+    "scoutPositions": [
+      { "key": "dc", "lines": ["centreBack"] },
+      { "key": "mc", "lines": ["centralMidfield", "attackingMidfield", "defensiveMidfield"] },
+      { "key": "st", "lines": ["striker"] }
+    ]
+  },
   "squad": {
     "gameDate": "2034-08-18",
     "knownBuild": true,
