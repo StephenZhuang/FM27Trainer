@@ -1275,6 +1275,7 @@ git commit -m "feat: add frontend data layer with tiered refresh scheduling"
 
 **Files:**
 - Modify: `src-tauri/tauri.conf.json:12-25`
+- Modify: `src-tauri/capabilities/default.json`（窗口写命令权限）
 - Create: `src/shell.js`
 - Modify: `src/main.js`（加窗口按钮与 Shell 接线）
 - Modify: `src/styles.css`（折叠态与标题栏按钮）
@@ -1299,6 +1300,27 @@ git commit -m "feat: add frontend data layer with tiered refresh scheduling"
 
 说明：不设 `minHeight`——折叠高度 64px 会低于常见最小值导致折叠失败。
 
+- [ ] **Step 1b: 补窗口写命令权限（`src-tauri/capabilities/default.json`）**
+
+`core:default` 只含窗口读取类命令；`setSize` / `setPosition` / `setAlwaysOnTop` / `close` / `startDragging`（drag-region 拖动）均需显式 ACL 授权（tauri 2.13 的 `permissions/window` 清单可证）。改为：
+
+```json
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "主窗口默认能力",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
+}
+```
+
 - [ ] **Step 2: 写 `src/shell.js`**
 
 ```js
@@ -1309,9 +1331,18 @@ const DEFAULT = { x: null, y: null, height: 720, alwaysOnTop: true };
 export class Shell {
   constructor() {
     this.win = window.__TAURI__.window.getCurrentWindow();
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") ?? {};
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") ?? {};
+    } catch {
+      saved = {};
+    }
     this.stored = { ...DEFAULT, ...saved };
+    if (!Number.isFinite(this.stored.height) || this.stored.height < 200) {
+      this.stored.height = DEFAULT.height;
+    }
     this.collapsed = false;
+    this.busy = false;
     this.expandedHeight = this.stored.height;
     this.saveTimer = 0;
     this.onCollapse = null;
@@ -1319,6 +1350,11 @@ export class Shell {
 
   async init({ onCollapse }) {
     this.onCollapse = onCollapse;
+    const scale = await this.win.scaleFactor();
+    const size = await this.win.innerSize();
+    await this.win.setSize(
+      new window.__TAURI__.dpi.LogicalSize(size.width / scale, this.stored.height),
+    );
     if (this.stored.x !== null && this.stored.y !== null) {
       await this.win.setPosition(
         new window.__TAURI__.dpi.LogicalPosition(this.stored.x, this.stored.y),
@@ -1331,21 +1367,27 @@ export class Shell {
   }
 
   async toggleCollapsed() {
-    const scale = await this.win.scaleFactor();
-    const size = await this.win.innerSize();
-    const width = size.width / scale;
-    if (!this.collapsed) {
-      this.expandedHeight = size.height / scale;
-      await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, COLLAPSED_HEIGHT));
-      this.collapsed = true;
-    } else {
-      await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, this.expandedHeight));
-      this.collapsed = false;
+    if (this.busy) return this.collapsed;
+    this.busy = true;
+    try {
+      const scale = await this.win.scaleFactor();
+      const size = await this.win.innerSize();
+      const width = size.width / scale;
+      if (!this.collapsed) {
+        this.expandedHeight = size.height / scale;
+        await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, COLLAPSED_HEIGHT));
+        this.collapsed = true;
+      } else {
+        await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, this.expandedHeight));
+        this.collapsed = false;
+      }
+      document.body.classList.toggle("collapsed", this.collapsed);
+      this.persistSoon();
+      this.onCollapse?.(this.collapsed);
+      return this.collapsed;
+    } finally {
+      this.busy = false;
     }
-    document.body.classList.toggle("collapsed", this.collapsed);
-    this.persistSoon();
-    this.onCollapse?.(this.collapsed);
-    return this.collapsed;
   }
 
   async toggleAlwaysOnTop() {
@@ -1453,7 +1495,7 @@ async function initShell() {
   const alwaysOnTop = await shell.init({ onCollapse: (collapsed) => poller.setCollapsed(collapsed) });
   pinButton.dataset.active = String(alwaysOnTop);
 }
-void initShell();
+initShell().catch((error) => console.error(error));
 
 foldButton.addEventListener("click", async () => {
   const collapsed = await shell.toggleCollapsed();
@@ -1554,7 +1596,8 @@ Expected: 均通过。
 dev 运行中。Expected：
 
 1. 窗口无系统标题栏；拖动标题栏空白处可移动窗口；
-2. 「折叠」→ 窗口缩为 64px 窄条（标题 + 状态行可见，卡片与设置隐藏），按钮变为「展开」；再点恢复原高度；
+2. 双击标题栏空白处会最大化（Tauri drag-region 默认行为，macOS 在 mouseup 触发）——浮窗场景记为观察项，是否禁用留待 Phase 2 决定；
+3. 「折叠」→ 窗口缩为 64px 窄条（标题 + 状态行可见，卡片与设置隐藏），按钮变为「展开」；再点恢复原高度；
 3. 拖动窗口到新位置 → 退出应用（关闭按钮）→ 重新 `tauri dev` 启动 → 窗口出现在上次位置且保持上次折叠/置顶之外的尺寸；
 4. 「置顶」切换后窗口是否总在最前随游戏窗口切换（macOS 用游戏窗口覆盖场景验证）；
 5. 折叠状态下推进游戏日期，状态行 ≤30s 更新（轻量降频 30s 内应观察到）。
@@ -1562,9 +1605,15 @@ dev 运行中。Expected：
 - [ ] **Step 7: 提交**
 
 ```bash
-git add src-tauri/tauri.conf.json src/shell.js src/main.js src/styles.css
+git add src-tauri/tauri.conf.json src-tauri/capabilities/default.json src/shell.js src/main.js src/styles.css
 git commit -m "feat: frameless floating shell with fold and position memory"
 ```
+
+> 质量审查备注（2026-12-02）：初版（571963e）缺 `capabilities` 窗口写命令权限——`core:default`
+> 仅含读取类与 `internal-toggle-maximize`（见 tauri 2.13 `permissions/window` 清单），
+> `setSize/setPosition/setAlwaysOnTop/close/startDragging` 会被 ACL 拒绝，已补 Step 1b；
+> shell.js 补 busy 竞态守卫、localStorage 解析兜底与高度校验、init 恢复上次展开高度；
+> main.js 的 initShell 增加 catch。
 
 ---
 
@@ -1613,6 +1662,8 @@ Windows 端到端验收由用户在实机执行（Windows 无桥接，直接读�
 ## 风险与备注
 
 - **无边框窗口跨平台差异：** macOS 拖拽 / 边缘缩放由 Tauri / tao 处理；Windows 上无边框窗口拖拽依赖 `data-tauri-drag-region`，需 Task 6 手测覆盖。若 Windows 折叠尺寸异常，调整 `COLLAPSED_HEIGHT` 与 `minHeight`。
+- **drag-region 双击最大化：** Tauri 注入脚本在 drag 区域双击调 `internal_toggle_maximize`（该命令在 `core:default` 中，无需额外权限），macOS 于 mouseup 触发；浮窗被最大化属默认行为。若不可接受，Phase 2 改为手动 `startDragging` 并去掉 `data-tauri-drag-region`。
+- **窗口写命令的 ACL：** `core:default` 不含窗口写命令；`setSize/setPosition/setAlwaysOnTop/close/startDragging` 需在 `src-tauri/capabilities/default.json` 显式授权，新增窗口 API 调用时同步补权限。
 - **`window.__TAURI__.dpi` 全局可用性：** withGlobalTauri 下 `__TAURI__` 含 `core` / `window` / `dpi` 模块；若特定版本缺 `dpi`，以启动时控制台报错为准，改用 `window.__TAURI__.window` 上的同名导出或 `tauri::command` 自实现窗口控制（不在本计划内预置）。
 - **锁竞争：** 全部命令经同一 `Mutex<Option<Game>>` 串行；前端 `poll.js` 已按层级防重叠。重量搜索基于缓存索引，耗时 <100ms，不会长时间堵塞轻量轮询。
 - **读档检测窗口：** `Session::loads()` 不可读的版本（None）无法侦测读档——此类版本通常同时是未知 build，状态行标注「未验证版本」；重启应用可强制重读。
