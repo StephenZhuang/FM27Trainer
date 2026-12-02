@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use fmlibre_core::{
     sort_players, Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerFilter, PlayerOrder,
-    PlayerSummary, Role, ScoutPosition, SquadMember, ATTRIBUTE_GROUPS, PERSONALITY, POSITIONS,
-    ROLES, SCOUT_POSITIONS,
+    PlayerSummary, Role, ScoutPosition, ScoutRequest, Scouted, SquadMember, ATTRIBUTE_GROUPS,
+    PERSONALITY, POSITIONS, ROLES, SCOUT_POSITIONS,
 };
 use serde::Serialize;
 use tauri::State;
@@ -396,6 +396,43 @@ pub async fn role_catalog() -> Result<CatalogSnapshot, SnapshotError> {
     tauri::async_runtime::spawn_blocking(read_catalog)
         .await
         .map_err(SnapshotError::failed)
+}
+
+fn read_scout(game: &mut Game, request: &ScoutRequest) -> Result<Scouted, SnapshotError> {
+    let buyer = {
+        let details = game
+            .session
+            .club_details(&game.club)
+            .map_err(SnapshotError::failed)?;
+        let finances = details.and_then(|details| details.finances);
+        Buyer {
+            club: &game.club,
+            transfer_budget: finances.as_ref().map(|f| i64::from(f.transfer_budget)),
+            wage_budget: finances.as_ref().map(|f| i64::from(f.wage_budget)),
+        }
+    };
+    game.session
+        .scout(
+            request,
+            &buyer,
+            &game.players,
+            &game.clubs,
+            &game.human_clubs,
+        )
+        .map_err(|err| SnapshotError::failed(err.to_string()))
+}
+
+#[tauri::command]
+pub async fn scout_position(
+    state: State<'_, AppState>,
+    request: ScoutRequest,
+) -> Result<Scouted, SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        with_game(&state, |game| read_scout(game, &request))
+    })
+    .await
+    .map_err(SnapshotError::failed)?
 }
 
 #[cfg(test)]

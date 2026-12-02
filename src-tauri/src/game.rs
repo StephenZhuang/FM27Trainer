@@ -44,6 +44,10 @@ pub struct Game {
     pub session: Session,
     pub players: PlayerIndex,
     pub club: ClubSummary,
+    /// 俱乐部索引，转会 scout 用来解析球场 / 球员所属俱乐部。
+    pub clubs: ClubIndex,
+    /// 人类主教练执教的俱乐部；scout 据此排除其他人类玩家的球队。
+    pub human_clubs: Vec<u32>,
     /// 连接时游戏已加载存档的计数，用于侦测读档 / 换档。
     loads: Option<u64>,
     /// 己队赛程按游戏日缓存：全库匹配扫描较慢，同一游戏日内复用。
@@ -64,12 +68,12 @@ impl Game {
         let players = PlayerIndex::new(list);
         let clubs = ClubIndex::new(session.clubs().map_err(SnapshotError::no_save)?);
         let staff = session.staff().map_err(SnapshotError::no_save)?;
-        let humans: Vec<u32> = staff
+        let human_clubs: Vec<u32> = staff
             .iter()
             .filter(|member| member.is_human)
             .filter_map(|member| member.club_uid)
             .collect();
-        let club = humans
+        let club = human_clubs
             .iter()
             .find_map(|uid| clubs.get(*uid))
             .cloned()
@@ -79,6 +83,8 @@ impl Game {
             session,
             players,
             club,
+            clubs,
+            human_clubs,
             loads,
             fixtures: None,
         })
