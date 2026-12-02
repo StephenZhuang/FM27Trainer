@@ -1299,6 +1299,24 @@ git commit -m "docs: Phase 3 计划收尾与验收记录"
 | 刷新分层（轻 5–10s / 中 60s / 重手动 + 10min + 游戏日失效 / 折叠降频） | 无缺口：轻 7s、中 60s、折叠轻量 30s；scoutCache TTL 10min 且按游戏日键失效；俱乐部或游戏日变化清空扫描结果 |
 | 窗口（无边框 / 置顶 / 折叠窄条含预警数 + 俱乐部 + 日期 / 位置记忆） | 无缺口：`decorations: false`、alwaysOnTop 默认开、折叠 64px 保留 statusbar（红警数/俱乐部/日期）、位置与高度存 localStorage |
 
+### 最终集成审查（2026-12-02，develop..HEAD 58 提交，33 文件 +4646/−143）
+
+Critical 无（写调用仅 writeback.rs、闭环完整、IPC 契约成立、锁序一致）；Important 3 项、Minor 6 项。
+
+| 项 | 处置 | 证据/说明 |
+|---|---|---|
+| Important 1：卡④缺「工资与贡献倒挂」维度 | 用户确认按现状，spec 卡④判据修订 | ac87304：卖 = 年龄过线 + 边缘 + 身价下限；F4 措辞同步 92deed5 |
+| Important 2：写回未用会话布局，`layout_for(27)` 使 `gap==0x18` 校验恒真 | 改用 `game.session.layout`（profile 解析后），保留差值校验 | f6cb3ab |
+| Important 3：scoutCache 键缺俱乐部归属 | 键补 club uid | 21ff697 |
+| Minor 4：`open_read_write` 失败按 failed 丢弃会话 | 映射 `rejected` 保留会话 | f6cb3ab |
+| Minor 5：`writeback_state` 不校验 loads/club（读档后 canUndo 残留至点击撤销） | 登记，不修 | 撤销点击时会拒绝，无错写风险 |
+| Minor 6：索引字节越界返回 None，异常存档会永久拒绝写回 | 登记，不修 | 仅诊断可见，保守方向安全 |
+| Minor 7：隐式阈值未可设（0.85 主力线、transfer 老化复用 sellAge、轮换加权 8/6） | 登记，不修 | spec 未要求全部暴露 |
+| Minor 8：测试缺口（卡② 28/27 卖线、卡③ 23/24 prospectAge 边界、锁定压红警；undo 读档失效仅手测） | 登记，不修 | 手测覆盖 |
+| Minor 9：就绪度备注（lib.rs TODO 为既有项、poll.js search 死路径、HEAVY_TTL 双份已登记） | 登记 | 无调试残留；rev 锁定三处一致（eec46c6） |
+| 复审（4 项修复） | 全通过 | session.layout 语义与上游一致、cacheKey 无副作用、rejected 映射正确、spec 与 contracts.js 逐条一致 |
+| 复审残留 2 处 | 已修 | spec F4 措辞 92deed5、布局差值注释 88f761a（Windows 内置 0x1010/0x1028、macOS 内置 0x1000/0x1018、覆盖 0x1008/0x1020，差值均 0x18） |
+
 ## 风险与备注
 
 - **写回行为未知**（spec 风险项）：多副本同步与游戏反向覆盖由 spike 闸门裁决；不通过即整体移除写回（Task 7）。
