@@ -79,8 +79,8 @@ describe("availability（红黄警）", () => {
 describe("positionDepth（位置深度图）", () => {
   it("过滤不可打与无 fit 者，按 fit 降序、并列按能力降序", () => {
     const squad = [
-      { uid: 1, currentAbility: 150, positionRatings: { st: 18 }, fit: { st: 60 } },
       { uid: 2, currentAbility: 140, positionRatings: { st: 15 }, fit: { st: 60 } },
+      { uid: 1, currentAbility: 150, positionRatings: { st: 18 }, fit: { st: 60 } },
       { uid: 3, currentAbility: 160, positionRatings: { st: 12 }, fit: { st: 30 } },
       { uid: 4, currentAbility: 170, positionRatings: { st: 9 }, fit: { st: 90 } },
       { uid: 5, currentAbility: 180, positionRatings: { st: 16 }, fit: { st: null } },
