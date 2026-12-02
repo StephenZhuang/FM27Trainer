@@ -602,6 +602,10 @@ describe("monthsBetween", () => {
     expect(monthsBetween(today, "2034-01-31")).toBe(-7);
     expect(monthsBetween(today, null)).toBeNull();
   });
+
+  it("缺少 today（游戏日期未知）返回 null", () => {
+    expect(monthsBetween(null, "2035-07-31")).toBeNull();
+  });
 });
 
 describe("contractAdvice", () => {
@@ -626,6 +630,27 @@ describe("contractAdvice", () => {
     const strict = mergedThresholds({ contractWarnMonths: 3 });
     const advice = contractAdvice(squad, { today, thresholds: strict });
     expect(advice.some((row) => row.uid === 102)).toBe(false);
+  });
+
+  it("34 岁边缘且身价可观（合同 10 个月）→ 卖", () => {
+    const saleCandidate = {
+      ...squad[0],
+      uid: 201,
+      age: 34,
+      squadStatus: 5,
+      transferValue: 2_000_000,
+      contractExpires: "2035-06-30",
+    };
+    const advice = contractAdvice([...squad, saleCandidate], { today, thresholds: t });
+    expect(advice.find((row) => row.uid === 201).tag).toBe("sell");
+  });
+
+  it("续约月数边界：恰好 12 个月可续，13 个月不出现", () => {
+    const onLine = { ...squad[0], uid: 202, age: 28, squadStatus: 3, contractExpires: "2035-08-31" };
+    const offLine = { ...squad[0], uid: 203, age: 28, squadStatus: 3, contractExpires: "2035-09-30" };
+    const advice = contractAdvice([onLine, offLine], { today, thresholds: t });
+    expect(advice.find((row) => row.uid === 202).tag).toBe("renew");
+    expect(advice.some((row) => row.uid === 203)).toBe(false);
   });
 });
 ```
@@ -696,9 +721,9 @@ export function contractAdvice(squad, { today, thresholds = DEFAULTS } = {}) {
     .filter((row) => row.tag !== "hold");
 }
 
-// 合同到期距 today 的整月数；到期不明为 null。
+// 合同到期距 today 的整月数；today 或到期不明为 null。
 export function monthsBetween(today, expires) {
-  if (!expires) return null;
+  if (!today || !expires) return null;
   const [ty, tm, td] = today.split("-").map(Number);
   const [ey, em, ed] = expires.split("-").map(Number);
   let months = (ey - ty) * 12 + (em - tm);
@@ -2199,3 +2224,4 @@ git commit -m "docs: record Phase 2 acceptance"
 - **轮换档增强项：** 「主力体能保护始终优先」= 红警排除先于轮换加权；轮换加权上限 ±8 fit 分，保证排序主依据仍是 fit。
 - **性格排序语义：** 卡②「性格」排序以职业素养（professionalism）为主键、fit 为次键；8 项性格与隐藏 5 项在展开行全量展示。满足 spec「支持按适配/潜力/性格切换排序」。锁定语义：玩家锁定优先于红警排除（显式决定），锁定球员只参与锁定位置的分配。
 - **UI 验收：** 与 Phase 1 相同，AI 不得代填 Windows 与用户手测结论。
+- **卡④ 口径待用户确认（Task 10 验收时）：** ①高潜边缘球员（同时命中「合同≤6 月+边缘→放」与「合同≤12 月+年轻高潜→续」）当前按 放→卖→续 顺序判为「放」；②合同状态「新星」码 10/11/13 不参与 key/fringe 分组，只按数值口径（年龄≤21 且 PA−CA≥10）判年轻高潜。如需调整须先改 spec 并获用户确认。
