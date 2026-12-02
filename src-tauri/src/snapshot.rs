@@ -87,14 +87,10 @@ fn squad_player(summary: &PlayerSummary, member: &SquadMember) -> RosterPlayer {
 }
 
 pub fn read_squad(game: &mut Game) -> Result<SquadSnapshot, SnapshotError> {
-    let teams = game
+    let senior = game
         .session
-        .club_teams(&game.club, &game.players)
+        .club_team_at(&game.club, 0, &game.players)
         .map_err(SnapshotError::failed)?;
-    let senior = teams
-        .iter()
-        .find(|team| team.index == 0)
-        .ok_or_else(|| SnapshotError::failed("俱乐部没有高级球队"))?;
     let mut squad = Vec::with_capacity(senior.players.len());
     for member in &senior.players {
         if let Some(summary) = game.players.get(member.uid) {
