@@ -1,11 +1,17 @@
 import { api } from "./api.js";
 import { Poller } from "./poll.js";
+import { Shell } from "./shell.js";
 
 const app = document.querySelector("#app");
 app.innerHTML = `
   <header class="titlebar" data-tauri-drag-region>
     <span class="dot" id="dot"></span>
-    <h1>FM27 助教</h1>
+    <h1 data-tauri-drag-region>FM27 助教</h1>
+    <div class="titlebar-buttons">
+      <button id="pin" title="置顶">置顶</button>
+      <button id="fold" title="折叠">折叠</button>
+      <button id="close" title="关闭">✕</button>
+    </div>
   </header>
   <section class="statusbar">
     <span id="status">等待游戏</span>
@@ -50,6 +56,28 @@ poller.on((state) => {
   }
 });
 poller.start();
+
+const shell = new Shell();
+const pinButton = document.querySelector("#pin");
+const foldButton = document.querySelector("#fold");
+
+async function initShell() {
+  const alwaysOnTop = await shell.init({ onCollapse: (collapsed) => poller.setCollapsed(collapsed) });
+  pinButton.dataset.active = String(alwaysOnTop);
+}
+void initShell();
+
+foldButton.addEventListener("click", async () => {
+  const collapsed = await shell.toggleCollapsed();
+  foldButton.textContent = collapsed ? "展开" : "折叠";
+});
+
+pinButton.addEventListener("click", async () => {
+  const alwaysOnTop = await shell.toggleAlwaysOnTop();
+  pinButton.dataset.active = String(alwaysOnTop);
+});
+
+document.querySelector("#close").addEventListener("click", () => shell.close());
 
 document.querySelector("#bridge-check").addEventListener("click", async () => {
   bridgeStatusEl.textContent = "检查中…";
