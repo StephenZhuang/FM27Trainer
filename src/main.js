@@ -65,7 +65,7 @@ async function initShell() {
   const alwaysOnTop = await shell.init({ onCollapse: (collapsed) => poller.setCollapsed(collapsed) });
   pinButton.dataset.active = String(alwaysOnTop);
 }
-void initShell();
+initShell().catch((error) => console.error(error));
 
 foldButton.addEventListener("click", async () => {
   const collapsed = await shell.toggleCollapsed();

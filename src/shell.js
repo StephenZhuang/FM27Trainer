@@ -5,9 +5,18 @@ const DEFAULT = { x: null, y: null, height: 720, alwaysOnTop: true };
 export class Shell {
   constructor() {
     this.win = window.__TAURI__.window.getCurrentWindow();
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") ?? {};
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") ?? {};
+    } catch {
+      saved = {};
+    }
     this.stored = { ...DEFAULT, ...saved };
+    if (!Number.isFinite(this.stored.height) || this.stored.height < 200) {
+      this.stored.height = DEFAULT.height;
+    }
     this.collapsed = false;
+    this.busy = false;
     this.expandedHeight = this.stored.height;
     this.saveTimer = 0;
     this.onCollapse = null;
@@ -15,6 +24,11 @@ export class Shell {
 
   async init({ onCollapse }) {
     this.onCollapse = onCollapse;
+    const scale = await this.win.scaleFactor();
+    const size = await this.win.innerSize();
+    await this.win.setSize(
+      new window.__TAURI__.dpi.LogicalSize(size.width / scale, this.stored.height),
+    );
     if (this.stored.x !== null && this.stored.y !== null) {
       await this.win.setPosition(
         new window.__TAURI__.dpi.LogicalPosition(this.stored.x, this.stored.y),
@@ -27,21 +41,27 @@ export class Shell {
   }
 
   async toggleCollapsed() {
-    const scale = await this.win.scaleFactor();
-    const size = await this.win.innerSize();
-    const width = size.width / scale;
-    if (!this.collapsed) {
-      this.expandedHeight = size.height / scale;
-      await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, COLLAPSED_HEIGHT));
-      this.collapsed = true;
-    } else {
-      await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, this.expandedHeight));
-      this.collapsed = false;
+    if (this.busy) return this.collapsed;
+    this.busy = true;
+    try {
+      const scale = await this.win.scaleFactor();
+      const size = await this.win.innerSize();
+      const width = size.width / scale;
+      if (!this.collapsed) {
+        this.expandedHeight = size.height / scale;
+        await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, COLLAPSED_HEIGHT));
+        this.collapsed = true;
+      } else {
+        await this.win.setSize(new window.__TAURI__.dpi.LogicalSize(width, this.expandedHeight));
+        this.collapsed = false;
+      }
+      document.body.classList.toggle("collapsed", this.collapsed);
+      this.persistSoon();
+      this.onCollapse?.(this.collapsed);
+      return this.collapsed;
+    } finally {
+      this.busy = false;
     }
-    document.body.classList.toggle("collapsed", this.collapsed);
-    this.persistSoon();
-    this.onCollapse?.(this.collapsed);
-    return this.collapsed;
   }
 
   async toggleAlwaysOnTop() {
