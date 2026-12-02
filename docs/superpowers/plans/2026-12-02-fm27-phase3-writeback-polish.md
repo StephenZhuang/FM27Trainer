@@ -616,6 +616,7 @@ fn rollback(process: &Process, patches: &[Block]) {
 }
 
 /// 写回推荐首发（显式操作）：识别当前战术副本组 → 整组写 26 槽 → 读回校验 → 存撤销快照。
+/// 失败路径不清空既有快照（是否仍可撤销由 undo 的读档/换队与 ==after 校验兜底）。
 pub fn apply(
     game: &mut Game,
     state: &State,
@@ -665,7 +666,7 @@ pub fn apply(
         }
     }
     if patches.is_empty() {
-        *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        // 内容已与推荐阵容一致：保留既有撤销快照——上次写回仍留在内存里。
         return Ok(ApplyOutcome { copies: 0, changed: false });
     }
     // 写前校验：当前值仍是我们读到的 before（读后写前游戏可能改动）。
@@ -678,10 +679,14 @@ pub fn apply(
     let copies = patches.len();
     write_blocks(&process, &patches)?;
     for block in &patches {
-        let now = process.read_bytes(block.address, block.after.len()).map_err(SnapshotError::failed)?;
-        if now != block.after {
+        // 读错误与字节不等同路径处理：全部补丁已写入，先回滚再报错。
+        let verified = matches!(
+            process.read_bytes(block.address, block.after.len()),
+            Ok(now) if now == block.after
+        );
+        if !verified {
             rollback(&process, &patches);
-            return Err(SnapshotError::rejected("写后校验失败，已自动回滚"));
+            return Err(SnapshotError::rejected("写后校验失败，已尝试回滚"));
         }
     }
     *state.0.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -724,12 +729,16 @@ pub fn undo(game: &mut Game, state: &State) -> Result<UndoOutcome, SnapshotError
         }
     }
     for block in &applied.patches {
-        let now = process.read_bytes(block.address, block.before.len()).map_err(SnapshotError::failed)?;
-        if now != block.before {
+        // 读错误与字节不等同路径处理：内存已回写 before，先恢复 after 再报错。
+        let verified = matches!(
+            process.read_bytes(block.address, block.before.len()),
+            Ok(now) if now == block.before
+        );
+        if !verified {
             for again in &applied.patches {
                 let _ = process.write_bytes(again.address, &again.after);
             }
-            return Err(SnapshotError::rejected("撤销校验失败，已恢复写回后的阵容"));
+            return Err(SnapshotError::rejected("撤销校验失败，已尝试恢复写回后的阵容"));
         }
     }
     let copies = applied.patches.len();
@@ -898,6 +907,12 @@ body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUnd
 ```js
 let writeback = { canUndo: false, message: "" };
 
+// 撤销可用性以后端快照为准（重复应用无变化时快照仍保留）。
+async function syncWritebackState() {
+  const state = await api.writebackState();
+  if (state.ok) writeback.canUndo = state.data.canUndo;
+}
+
 async function onApplyToGame(result, slots) {
   const request = writebackRequest(result, slots);
   if (request.starterUids.some((uid) => uid === null) || request.expectedUids.some((uid) => uid === null)) {
@@ -911,10 +926,8 @@ async function onApplyToGame(result, slots) {
     renderAll();
     return;
   }
-  writeback = {
-    canUndo: response.data.changed,
-    message: response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入",
-  };
+  await syncWritebackState();
+  writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
   renderAll();
   void poller.refreshMid();
   void poller.refreshLight();
@@ -922,14 +935,15 @@ async function onApplyToGame(result, slots) {
 
 async function onUndoWriteback() {
   const response = await api.writebackUndo();
-  writeback = response.ok
-    ? { canUndo: false, message: `已撤销 ${response.data.copies} 份副本` }
-    : { canUndo: writeback.canUndo, message: response.message || "撤销失败" };
+  await syncWritebackState();
+  writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
   renderAll();
   void poller.refreshMid();
   void poller.refreshLight();
 }
 ```
+
+启动同步：`boot()` 成功后调用 `void syncWritebackState().then(renderAll);`（fixture 模式下该调用被 api 层捕获为 `ok:false`，无副作用）。
 
 `renderAll` 传参追加：
 
