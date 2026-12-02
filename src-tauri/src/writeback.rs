@@ -412,6 +412,7 @@ fn rollback(process: &Process, patches: &[Block]) {
 }
 
 /// 写回推荐首发（显式操作）：识别当前战术副本组 → 整组写 26 槽 → 读回校验 → 存撤销快照。
+/// 失败路径不清空既有快照（是否仍可撤销由 undo 的读档/换队与 ==after 校验兜底）。
 pub fn apply(
     game: &mut Game,
     state: &State,
@@ -467,7 +468,7 @@ pub fn apply(
         }
     }
     if patches.is_empty() {
-        *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        // 内容已与推荐阵容一致：保留既有撤销快照——上次写回仍留在内存里。
         return Ok(ApplyOutcome {
             copies: 0,
             changed: false,
@@ -487,12 +488,14 @@ pub fn apply(
     let copies = patches.len();
     write_blocks(&process, &patches)?;
     for block in &patches {
-        let now = process
-            .read_bytes(block.address, block.after.len())
-            .map_err(SnapshotError::failed)?;
-        if now != block.after {
+        // 读错误与字节不等同路径处理：全部补丁已写入，先回滚再报错。
+        let verified = matches!(
+            process.read_bytes(block.address, block.after.len()),
+            Ok(now) if now == block.after
+        );
+        if !verified {
             rollback(&process, &patches);
-            return Err(SnapshotError::rejected("写后校验失败，已自动回滚"));
+            return Err(SnapshotError::rejected("写后校验失败，已尝试回滚"));
         }
     }
     *state.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Applied {
@@ -541,14 +544,18 @@ pub fn undo(game: &mut Game, state: &State) -> Result<UndoOutcome, SnapshotError
         }
     }
     for block in &applied.patches {
-        let now = process
-            .read_bytes(block.address, block.before.len())
-            .map_err(SnapshotError::failed)?;
-        if now != block.before {
+        // 读错误与字节不等同路径处理：内存已回写 before，先恢复 after 再报错。
+        let verified = matches!(
+            process.read_bytes(block.address, block.before.len()),
+            Ok(now) if now == block.before
+        );
+        if !verified {
             for again in &applied.patches {
                 let _ = process.write_bytes(again.address, &again.after);
             }
-            return Err(SnapshotError::rejected("撤销校验失败，已恢复写回后的阵容"));
+            return Err(SnapshotError::rejected(
+                "撤销校验失败，已尝试恢复写回后的阵容",
+            ));
         }
     }
     let copies = applied.patches.len();
