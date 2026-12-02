@@ -41,7 +41,7 @@
 - Create: `src-tauri/src/writeback.rs`
 - Modify: `src-tauri/src/game.rs:50-98`（`Game` 加 `pub pid`）、`src-tauri/src/lib.rs:1`（`mod writeback;`）
 
-- [ ] **Step 1: `Game` 保存 pid**
+- [x] **Step 1: `Game` 保存 pid**
 
 `game.rs` 的 `Game` 结构体加字段：
 
@@ -56,7 +56,7 @@ pub struct Game {
 
 `connect()` 里 `let pid = fmlibre_core::find_game(None)...` 已有，`Ok(Self { ... })` 中加 `pid,`。
 
-- [ ] **Step 2: 写 `writeback.rs` 骨架与纯函数**
+- [x] **Step 2: 写 `writeback.rs` 骨架与纯函数**
 
 ```rust
 //! 阵容写回：本模块是唯一调用游戏内存写接口的代码路径（只读路径与之隔离）。
@@ -263,7 +263,7 @@ mod tests {
 }
 ```
 
-- [ ] **Step 3: lib.rs 挂模块**
+- [x] **Step 3: lib.rs 挂模块**
 
 `src-tauri/src/lib.rs` 顶部：
 
@@ -273,7 +273,7 @@ mod snapshot;
 mod writeback;
 ```
 
-- [ ] **Step 4: 跑测试与门禁**
+- [x] **Step 4: 跑测试与门禁**
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo fmt --check && cargo clippy --all-targets 2>&1 | tail -5 && cargo test writeback
@@ -281,7 +281,7 @@ export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo fmt --check && car
 
 Expected: fmt 无输出；clippy 仅 dead_code 类警告（骨架阶段预期）；5 个测试通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src-tauri/src/writeback.rs src-tauri/src/game.rs src-tauri/src/lib.rs
@@ -297,7 +297,7 @@ git commit -m "feat: 写回模块骨架与目标选择纯逻辑"
 - Modify: `src-tauri/src/lib.rs`（注册命令）
 - Modify: `src/api.js`、`src/main.js`（诊断按钮与输出区）
 
-- [ ] **Step 1: writeback.rs 增加读内存实现**
+- [x] **Step 1: writeback.rs 增加读内存实现**
 
 ```rust
 use fmlibre_core::{layout_for, rtti, Layout, SelectionLayout, GAME_PLUGIN};
@@ -515,7 +515,7 @@ pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
 }
 ```
 
-- [ ] **Step 2: 注册命令**
+- [x] **Step 2: 注册命令**
 
 `lib.rs`：
 
@@ -533,7 +533,7 @@ pub async fn writeback_probe(state: State<'_, AppState>) -> Result<writeback::Pr
 
 注意 `with_game` 的可见性：`game::with_game` 当前是 `pub fn`；`AppState` 是 `pub struct AppState(pub Arc<Mutex<Option<Game>>>)`——`state.0` 可访问。`generate_handler![...]` 追加 `writeback_probe`。
 
-- [ ] **Step 3: 前端诊断入口**
+- [x] **Step 3: 前端诊断入口**
 
 `api.js`：
 
@@ -569,7 +569,7 @@ document.querySelector("#writeback-probe").addEventListener("click", async (even
 .settings .probe { max-height: 260px; overflow: auto; font-size: 11px; color: #999; white-space: pre-wrap; }
 ```
 
-- [ ] **Step 4: 编译与冒烟**
+- [x] **Step 4: 编译与冒烟**
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo build
@@ -577,7 +577,7 @@ export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo build
 
 Expected: 编译通过。tauri dev 重启后（或构建后），浏览器 fixture 模式下确认新按钮可见（点击报 Tauri 未注入属预期；fixture 模式可隐藏诊断按钮——`?fixture` 时整个桥接 details 已存在，诊断按钮点击失败可接受，不特殊处理）。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src-tauri/src/writeback.rs src-tauri/src/lib.rs src/api.js src/main.js src/styles.css
@@ -592,7 +592,7 @@ git commit -m "feat: 写回诊断命令与桥接设置入口"
 - Modify: `src-tauri/src/writeback.rs`
 - Modify: `src-tauri/src/lib.rs`（注册三个命令 + 第二个 managed state）
 
-- [ ] **Step 1: 实现 apply**
+- [x] **Step 1: 实现 apply**
 
 （`scan_groups` 已在 Task 2 实现，直接复用。）
 
@@ -695,7 +695,7 @@ pub fn apply(
 }
 ```
 
-- [ ] **Step 2: 实现 undo 与 state_info**
+- [x] **Step 2: 实现 undo 与 state_info**
 
 ```rust
 /// 撤销上一次写回：读档/换队/阵容被改动后拒绝；校验全部块 == after 才回写 before。
@@ -747,7 +747,7 @@ pub fn undo(game: &mut Game, state: &State) -> Result<UndoOutcome, SnapshotError
 }
 ```
 
-- [ ] **Step 3: 命令与 managed state**
+- [x] **Step 3: 命令与 managed state**
 
 `lib.rs`：
 
@@ -796,7 +796,7 @@ fn writeback_state(writeback: State<'_, writeback::State>) -> writeback::StateIn
 
 注意命令参数名：Tauri 2 默认把 Rust snake_case 参数以 camelCase 暴露给 JS（`starterUids` / `expectedUids`）。`generate_handler!` 追加三个命令。`State::inner()` 取出内层引用（`&State<'_, T>` 不自动解引用到 `&T`）。
 
-- [ ] **Step 4: 编译与单测**
+- [x] **Step 4: 编译与单测**
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo build && cargo test
@@ -804,7 +804,7 @@ export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo build && cargo tes
 
 Expected: 编译通过，全部测试通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src-tauri/src/writeback.rs src-tauri/src/lib.rs
@@ -819,7 +819,7 @@ git commit -m "feat: 写回应用与撤销命令（写前校验/读回/回滚）
 - Modify: `src/rules/selection.js`、`tests/rules/selection.test.js`
 - Modify: `src/cards.js`、`src/main.js`、`src/api.js`、`src/styles.css`
 
-- [ ] **Step 1: 先写测试（vitest）**
+- [x] **Step 1: 先写测试（vitest）**
 
 `tests/rules/selection.test.js` 追加：
 
@@ -845,7 +845,7 @@ describe("writebackRequest", () => {
 
 Run: `npm test` — 先见证失败（`writebackRequest` 不存在）。
 
-- [ ] **Step 2: selection.js 实现**
+- [x] **Step 2: selection.js 实现**
 
 ```js
 // 写回请求：推荐首发 uid 与当前阵容 uid（按槽序；null 表示该边缺位，由调用方拦截）。
@@ -859,7 +859,7 @@ export function writebackRequest(result, slots) {
 
 Run: `npm test` — 通过。
 
-- [ ] **Step 3: api.js 增加调用**
+- [x] **Step 3: api.js 增加调用**
 
 ```js
 writebackApply: (starterUids, expectedUids) => call("writeback_apply", { starterUids, expectedUids }),
@@ -867,7 +867,7 @@ writebackUndo: () => call("writeback_undo"),
 writebackState: () => call("writeback_state"),
 ```
 
-- [ ] **Step 4: cards.js 卡①按钮**
+- [x] **Step 4: cards.js 卡①按钮**
 
 `renderSelection` 中（第 4 行 import 追加 `writebackRequest`）：
 
@@ -908,7 +908,7 @@ body.querySelector("#apply-game")?.addEventListener("click", () => handlers.onAp
 body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUndoWriteback?.());
 ```
 
-- [ ] **Step 5: styles.css**
+- [x] **Step 5: styles.css**
 
 ```css
 .card .card-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
@@ -918,7 +918,7 @@ body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUnd
 .card .writeback-note.warn { color: #e6a23c; }
 ```
 
-- [ ] **Step 6: main.js 接线**
+- [x] **Step 6: main.js 接线**
 
 导入 `writebackRequest`；新增状态与 handlers：
 
@@ -1019,7 +1019,7 @@ renderCards(cardsRoot, {
 
 `handlers` 追加 `onApplyToGame, onUndoWriteback`。
 
-- [ ] **Step 7: 单测与构建**
+- [x] **Step 7: 单测与构建**
 
 ```bash
 npm test && npm run build
@@ -1027,11 +1027,11 @@ npm test && npm run build
 
 Expected: vitest 全通过；Vite 构建通过。
 
-- [ ] **Step 8: 浏览器 fixture 冒烟**
+- [x] **Step 8: 浏览器 fixture 冒烟**
 
 启动 dev URL（tauri dev 的 Vite 部分或 `npx vite`），打开 `?fixture`：卡①无写回按钮（`writebackEnabled=false`）、复制按钮正常、布局不重叠（按钮仍贴右下角）。
 
-- [ ] **Step 9: 提交**
+- [x] **Step 9: 提交**
 
 ```bash
 git add src/rules/selection.js tests/rules/selection.test.js src/api.js src/cards.js src/main.js src/styles.css
@@ -1044,7 +1044,7 @@ git commit -m "feat: 卡①写回应用/撤销按钮与状态提示"
 
 **Files:** 无新增（验证任务）
 
-- [ ] **Step 1: 全量检查**
+- [x] **Step 1: 全量检查**
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" && cd src-tauri && cargo build && cargo test
@@ -1053,11 +1053,11 @@ cd .. && npm test && npm run build
 
 Expected: 全部通过。
 
-- [ ] **Step 2: 重启 tauri dev 确认应用正常**
+- [x] **Step 2: 重启 tauri dev 确认应用正常**
 
 停掉旧 dev 任务，重新 `npm run tauri dev`（后台，日志看 `Running` 行或应用窗口出现）；浏览器打开 dev URL `?fixture` 冒烟四卡回归（写回按钮不出现、其他卡不变）。
 
-- [ ] **Step 3: 提交（如有微调）**
+- [x] **Step 3: 提交（如有微调）**
 
 无代码变化则跳过。
 
@@ -1140,7 +1140,7 @@ git add -A && git commit -m "refactor: 按闸门结论移除写回模块"
 
 **Files:** 核对为主；若发现缺口按 doc-first 修复（先说明再改）
 
-- [ ] **Step 1: 逐项核对**
+- [x] **Step 1: 逐项核对**
 
 | spec 要求 | 代码位置 | 核对点 |
 |-----------|----------|--------|
@@ -1149,7 +1149,7 @@ git add -A && git commit -m "refactor: 按闸门结论移除写回模块"
 | 刷新分层（spec 75） | `src/poll.js` | 轻 7s / 中 60s / 折叠轻量 30s / 重扫描 TTL 10min + 游戏日期变化失效 |
 | 窗口（spec 73） | `src/shell.js` | 置顶切换、折叠为 64px 条、位置与高度记忆 |
 
-- [ ] **Step 2: 结论**
+- [x] **Step 2: 结论**
 
 无缺口 → 任务完成（产物为 Task 10 手测清单条目）；发现偏差 → 按「改动前说明文件/影响/风险」修复并单独提交。
 
@@ -1161,7 +1161,7 @@ git add -A && git commit -m "refactor: 按闸门结论移除写回模块"
 - Create: `scripts/check-rev.sh`
 - Modify: `docs/superpowers/plans/2026-12-02-fm27-phase3-writeback-polish.md`（演练记录）
 
-- [ ] **Step 1: 创建一致性校验脚本**
+- [x] **Step 1: 创建一致性校验脚本**
 
 ```bash
 #!/bin/sh
@@ -1183,7 +1183,7 @@ echo "rev 一致：$cargo_rev"
 
 `chmod +x scripts/check-rev.sh`，运行 Expected: `rev 一致：eec46c6e...`。
 
-- [ ] **Step 2: 演练**
+- [x] **Step 2: 演练**
 
 ```bash
 git ls-remote https://github.com/tozmoz/FMLibreEditor.git HEAD
@@ -1195,7 +1195,7 @@ scripts/check-rev.sh
 
 演练记录（2026-12-02）：上游 HEAD = `eec46c6ec9e28960879d28cad23a58fe41b1e2f0` = 锁定 rev，演练退化为流程验证，`scripts/check-rev.sh` 输出「rev 一致」。升级/回滚步骤如上，与脚本提交一并生效。
 
-- [ ] **Step 3: 提交**
+- [x] **Step 3: 提交**
 
 ```bash
 git add scripts/check-rev.sh
@@ -1285,7 +1285,19 @@ git commit -m "docs: Phase 3 计划收尾与验收记录"
 
 ### 升 rev 演练
 
-（待填：上游 HEAD、是否升级、脚本结果）
+上游 HEAD（2026-12-02）= `eec46c6ec9e28960879d28cad23a58fe41b1e2f0` = 锁定 rev，无需升级；`scripts/check-rev.sh` 运行通过（输出「rev 一致」）。升级/回滚步骤见 Task 9。
+
+### 文档漂移检查（2026-12-02）
+
+| spec 条目 | 结论 |
+|---|---|
+| F7 触发（用户显式点击，绝不自动写） | 无缺口：唯一入口为卡①「✓」按钮 → `onApplyToGame` → `writeback_apply`；probe 同为显式按钮；轮询/启动路径无任何写调用 |
+| F7 范围（首发 11 + 替补 9 槽位，多副本一致，不碰命名列表/属性/资金/合同/战术参数） | 无缺口：写入仅 selection 对象 26 槽块（前 11 槽替换为推荐，替补与空槽按原值回写）；全仓 `write_bytes` / `open_read_write` 只出现在 `writeback.rs` |
+| F7 保护（写前快照 / 写后读回 / 一键撤销 / 仅己队 / 未知 build 禁用） | 无缺口：Applied 存 before/after 且写前校验当前值 == before；写后读回 != after 即回滚；undo 校验 club/loads 与全块 == after；`2*ours > filled` 归属过滤 + `check_request` 仅己队；`known_build` 前后端双闸 |
+| F7 废弃条款 | 待 spike（Task 6）判定；Task 7 分支保留未执行 |
+| 设置项（spec 卡④「全部阈值可设置」） | **2 项待用户确认**：①`valueMin`（身价可观，默认 1M）是卡④卖人判定阈值，设置面板无此项（Phase 2 终审 Minor 已登记，仍未决）；②「潜力股年龄上限」`prospectAge=23` 实际仅用于卡③年龄结构短板的年轻替补判定，潜力股扫描由上游 Future purpose 固定 ≤21，标签与 spec 口径（≤21）不符，`.qoder/rules/40` 亦记「默认 23」 |
+| 刷新分层（轻 5–10s / 中 60s / 重手动 + 10min + 游戏日失效 / 折叠降频） | 无缺口：轻 7s、中 60s、折叠轻量 30s；scoutCache TTL 10min 且按游戏日键失效；俱乐部或游戏日变化清空扫描结果 |
+| 窗口（无边框 / 置顶 / 折叠窄条含预警数 + 俱乐部 + 日期 / 位置记忆） | 无缺口：`decorations: false`、alwaysOnTop 默认开、折叠 64px 保留 statusbar（红警数/俱乐部/日期）、位置与高度存 localStorage |
 
 ## 风险与备注
 
