@@ -15,3 +15,8 @@ dist/
 # Qoder 工具输出
 .qoder/better-harness/
 .qoder/repowiki/
+
+# 本地构建的 macOS 桥接产物（脚本生成，不提交）
+.vendor/
+src-tauri/resources/macos/*
+!src-tauri/resources/macos/.gitkeep
