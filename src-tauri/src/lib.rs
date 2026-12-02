@@ -9,6 +9,7 @@ use tauri::State;
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState::new())
+        .manage(writeback::State::default())
         .invoke_handler(tauri::generate_handler![
             snapshot::snapshot_squad,
             snapshot::snapshot_tactics,
@@ -19,6 +20,9 @@ pub fn run() {
             snapshot::role_catalog,
             snapshot::scout_position,
             writeback_probe,
+            writeback_apply,
+            writeback_undo,
+            writeback_state,
             bridge_status,
             bridge_setup_now
         ])
@@ -34,6 +38,43 @@ async fn writeback_probe(
     tauri::async_runtime::spawn_blocking(move || game::with_game(&state, writeback::probe))
         .await
         .map_err(game::SnapshotError::failed)?
+}
+
+#[tauri::command]
+async fn writeback_apply(
+    game: State<'_, AppState>,
+    writeback: State<'_, writeback::State>,
+    starter_uids: Vec<u32>,
+    expected_uids: Vec<u32>,
+) -> Result<writeback::ApplyOutcome, game::SnapshotError> {
+    let game_state = game.0.clone();
+    let writeback = writeback.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        game::with_game(&game_state, |state| {
+            writeback::apply(state, &writeback, starter_uids, expected_uids)
+        })
+    })
+    .await
+    .map_err(game::SnapshotError::failed)?
+}
+
+#[tauri::command]
+async fn writeback_undo(
+    game: State<'_, AppState>,
+    writeback: State<'_, writeback::State>,
+) -> Result<writeback::UndoOutcome, game::SnapshotError> {
+    let game_state = game.0.clone();
+    let writeback = writeback.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        game::with_game(&game_state, |state| writeback::undo(state, &writeback))
+    })
+    .await
+    .map_err(game::SnapshotError::failed)?
+}
+
+#[tauri::command]
+fn writeback_state(writeback: State<'_, writeback::State>) -> writeback::StateInfo {
+    writeback::state_info(writeback.inner())
 }
 
 #[derive(Serialize)]

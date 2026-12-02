@@ -391,6 +391,171 @@ pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
     })
 }
 
+fn write_blocks(process: &Process, patches: &[Block]) -> Result<(), SnapshotError> {
+    for (done, block) in patches.iter().enumerate() {
+        if let Err(error) = process.write_bytes(block.address, &block.after) {
+            for back in &patches[..done] {
+                let _ = process.write_bytes(back.address, &back.before);
+            }
+            return Err(SnapshotError::rejected(format!(
+                "写入游戏内存失败：{error}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn rollback(process: &Process, patches: &[Block]) {
+    for block in patches {
+        let _ = process.write_bytes(block.address, &block.before);
+    }
+}
+
+/// 写回推荐首发（显式操作）：识别当前战术副本组 → 整组写 26 槽 → 读回校验 → 存撤销快照。
+pub fn apply(
+    game: &mut Game,
+    state: &State,
+    starter_uids: Vec<u32>,
+    expected_uids: Vec<u32>,
+) -> Result<ApplyOutcome, SnapshotError> {
+    if !game.session.known_build() {
+        return Err(SnapshotError::rejected("未验证的游戏版本，写回已禁用"));
+    }
+    let layout = layout_27()?;
+    let process = Process::open_read_write(game.pid).map_err(SnapshotError::failed)?;
+    let plugin = game_plugin(&process)?;
+    let people = people_uids(&process, game, &layout)?;
+    let mut by_uid: HashMap<u32, u32> = HashMap::new();
+    for (person, uid) in &people {
+        by_uid.insert(*uid, *person);
+    }
+    check_request(&starter_uids, &expected_uids, &by_uid).map_err(SnapshotError::rejected)?;
+    let starters: [u32; STARTERS] = std::array::from_fn(|i| by_uid[&starter_uids[i]]);
+
+    let scan = scan_groups(&process, &plugin, &layout, &people)?;
+    let mut matches: Vec<(u64, Vec<Copy>)> = Vec::new();
+    for ((block, eleven), copies) in scan.groups {
+        let uids: Vec<u32> = eleven
+            .iter()
+            .filter_map(|person| people.get(person).copied())
+            .collect();
+        if uids != expected_uids {
+            continue;
+        }
+        match block {
+            Some(block) => matches.push((block, copies)),
+            // eleven 与当前阵容一致的副本却无法确认在用分组：整体取消，避免只写部分副本留下不一致。
+            None => {
+                return Err(SnapshotError::rejected(
+                    "存在无法识别归属的阵容副本，写回已取消（详见写回诊断）",
+                ))
+            }
+        }
+    }
+    let target = pick_target(matches).map_err(SnapshotError::rejected)?;
+
+    let mut patches = Vec::new();
+    for copy in &target {
+        let before = bytes_of(&copy.slots);
+        let after = bytes_of(&slot_block_after(&copy.slots, &starters));
+        if after != before {
+            patches.push(Block {
+                address: copy.address,
+                before,
+                after,
+            });
+        }
+    }
+    if patches.is_empty() {
+        *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        return Ok(ApplyOutcome {
+            copies: 0,
+            changed: false,
+        });
+    }
+    // 写前校验：当前值仍是我们读到的 before（读后写前游戏可能改动）。
+    for block in &patches {
+        let now = process
+            .read_bytes(block.address, block.before.len())
+            .map_err(SnapshotError::failed)?;
+        if now != block.before {
+            return Err(SnapshotError::rejected(
+                "阵容在校验与写入之间发生了变化，写回已取消",
+            ));
+        }
+    }
+    let copies = patches.len();
+    write_blocks(&process, &patches)?;
+    for block in &patches {
+        let now = process
+            .read_bytes(block.address, block.after.len())
+            .map_err(SnapshotError::failed)?;
+        if now != block.after {
+            rollback(&process, &patches);
+            return Err(SnapshotError::rejected("写后校验失败，已自动回滚"));
+        }
+    }
+    *state.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Applied {
+        club_uid: game.club.uid,
+        loads: game.loads(),
+        patches,
+    });
+    Ok(ApplyOutcome {
+        copies,
+        changed: true,
+    })
+}
+
+/// 撤销上一次写回：读档/换队/阵容被改动后拒绝；校验全部块 == after 才回写 before。
+pub fn undo(game: &mut Game, state: &State) -> Result<UndoOutcome, SnapshotError> {
+    if !game.session.known_build() {
+        return Err(SnapshotError::rejected("未验证的游戏版本，写回已禁用"));
+    }
+    let applied = state
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .ok_or_else(|| SnapshotError::rejected("没有可撤销的写回"))?;
+    if applied.club_uid != game.club.uid || applied.loads != game.loads() {
+        *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        return Err(SnapshotError::rejected("游戏已读档或换队，撤销不可用"));
+    }
+    let process = Process::open_read_write(game.pid).map_err(SnapshotError::failed)?;
+    for block in &applied.patches {
+        let now = process
+            .read_bytes(block.address, block.after.len())
+            .map_err(SnapshotError::failed)?;
+        if now != block.after {
+            return Err(SnapshotError::rejected(
+                "阵容已被游戏或手动改动，撤销不可用",
+            ));
+        }
+    }
+    for (done, block) in applied.patches.iter().enumerate() {
+        if let Err(error) = process.write_bytes(block.address, &block.before) {
+            for back in &applied.patches[..done] {
+                let _ = process.write_bytes(back.address, &back.after);
+            }
+            return Err(SnapshotError::rejected(format!("撤销写入失败：{error}")));
+        }
+    }
+    for block in &applied.patches {
+        let now = process
+            .read_bytes(block.address, block.before.len())
+            .map_err(SnapshotError::failed)?;
+        if now != block.before {
+            for again in &applied.patches {
+                let _ = process.write_bytes(again.address, &again.after);
+            }
+            return Err(SnapshotError::rejected("撤销校验失败，已恢复写回后的阵容"));
+        }
+    }
+    let copies = applied.patches.len();
+    *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    Ok(UndoOutcome { copies })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
