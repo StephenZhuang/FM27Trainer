@@ -2034,6 +2034,12 @@ export function saveSettings(settings) {
 ```
 
 ```js
+// src/api.js（第 1 行替换 + 对象内新增一行）
+// 浏览器直接打开 dev URL（?fixture 预览）时无 __TAURI__：调用一律失败，而不是模块加载崩溃。
+const invoke = window.__TAURI__?.core?.invoke ?? (() => Promise.reject(new Error("Tauri 未注入")));
+```
+
+```js
 // src/api.js（对象内新增一行）
   scout: (request) => call("scout_position", { request }),
 ```
