@@ -73,7 +73,8 @@ let lastStatus = "waiting";
 let scoutResults = {};
 let scanError = "";
 let scanning = false;
-let writeback = { canUndo: false, message: "" };
+let writeback = { canUndo: false, busy: false, error: false, message: "" };
+let writebackSeq = 0;
 
 // 撤销可用性以后端快照为准（重复应用无变化时快照仍保留）。
 async function syncWritebackState() {
@@ -82,32 +83,69 @@ async function syncWritebackState() {
 }
 
 async function onApplyToGame(result, slots) {
+  if (writeback.busy) return;
   const request = writebackRequest(result, slots);
-  if (request.starterUids.some((uid) => uid === null) || request.expectedUids.some((uid) => uid === null)) {
-    writeback.message = "首发不完整，无法写回";
+  if (request.starterUids.some((uid) => uid === null)) {
+    writeback.error = true;
+    writeback.message = "推荐首发不完整，无法写回";
     renderAll();
     return;
   }
-  const response = await api.writebackApply(request.starterUids, request.expectedUids);
-  if (!response.ok) {
-    writeback.message = response.message || "写回失败";
+  if (request.expectedUids.some((uid) => uid === null)) {
+    writeback.error = true;
+    writeback.message = "游戏当前首发有空缺，无法写回";
     renderAll();
     return;
   }
-  await syncWritebackState();
-  writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
+  const seq = ++writebackSeq;
+  writeback.busy = true;
+  writeback.error = false;
+  writeback.message = "写回中…";
   renderAll();
-  void poller.refreshMid();
-  void poller.refreshLight();
+  try {
+    const response = await api.writebackApply(request.starterUids, request.expectedUids);
+    if (seq !== writebackSeq) return;
+    if (!response.ok) {
+      writeback.error = true;
+      writeback.message = response.message || "写回失败";
+      return;
+    }
+    await syncWritebackState();
+    if (seq !== writebackSeq) return;
+    writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
+    void poller.refreshMid();
+    void poller.refreshLight();
+  } finally {
+    if (seq === writebackSeq) {
+      writeback.busy = false;
+      renderAll();
+    }
+  }
 }
 
 async function onUndoWriteback() {
-  const response = await api.writebackUndo();
-  await syncWritebackState();
-  writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
+  if (writeback.busy) return;
+  const seq = ++writebackSeq;
+  writeback.busy = true;
+  writeback.error = false;
   renderAll();
-  void poller.refreshMid();
-  void poller.refreshLight();
+  try {
+    const response = await api.writebackUndo();
+    if (seq !== writebackSeq) return;
+    await syncWritebackState();
+    if (seq !== writebackSeq) return;
+    writeback.error = !response.ok;
+    writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
+    if (response.ok) {
+      void poller.refreshMid();
+      void poller.refreshLight();
+    }
+  } finally {
+    if (seq === writebackSeq) {
+      writeback.busy = false;
+      renderAll();
+    }
+  }
 }
 
 const handlers = {
@@ -129,6 +167,8 @@ function renderAll() {
     scanning,
     writebackEnabled: Boolean(window.__TAURI__?.core?.invoke) && Boolean(derived.squad.knownBuild),
     writebackCanUndo: writeback.canUndo,
+    writebackBusy: writeback.busy,
+    writebackError: writeback.error,
     writebackMessage: writeback.message,
   }, settings, handlers);
   updateStatus();

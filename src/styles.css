@@ -168,6 +168,8 @@ body.collapsed .statusbar {
 .card .card-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
 .card .card-actions button { background: none; border: none; color: #888; cursor: pointer; }
 .card .card-actions button:disabled { color: #444; cursor: default; }
+.card .writeback-note { margin: 6px 0 0; padding-right: 64px; color: #777; }
+.card .writeback-note.warn { color: #e6a23c; }
 .card tr.player { cursor: pointer; }
 .card tr.detail td { color: #999; font-size: 11px; padding: 2px 4px 6px; }
 .card tr.detail div { margin-bottom: 2px; }

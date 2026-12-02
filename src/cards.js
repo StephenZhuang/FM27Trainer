@@ -1,7 +1,7 @@
 import { availability } from "./rules/primitives.js";
 import { contractAdvice } from "./rules/contracts.js";
 import { positionGroups } from "./rules/positions.js";
-import { pickXI, lineupText } from "./rules/selection.js";
+import { pickXI, lineupText, writebackRequest } from "./rules/selection.js";
 import { findShortfalls } from "./rules/transfers.js";
 import { mergedThresholds } from "./rules/thresholds.js";
 
@@ -75,12 +75,15 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     const backups = row.backups.map((player) => player.name).join("、") || "—";
     return `<tr><td>${position}</td><td>${starter}</td><td class="dim">${backups}</td><td>${lock}</td></tr>`;
   });
-  const canApply = state.writebackEnabled && result.assignments.every((row) => row.starter);
+  const request = writebackRequest(result, tactics[0].slots);
+  const startersReady = request.starterUids.every((uid) => uid !== null);
+  const expectedReady = request.expectedUids.every((uid) => uid !== null);
+  const canApply = state.writebackEnabled && !state.writebackBusy && startersReady && expectedReady;
   const actions = state.writebackEnabled
     ? `<div class="card-actions">
        <button id="copy-lineup" title="复制对照卡">⧉</button>
-       <button id="apply-game" title="应用到游戏" ${canApply ? "" : "disabled"}>✓</button>
-       ${state.writebackCanUndo ? `<button id="undo-game" title="撤销写回">↺</button>` : ""}
+       <button id="apply-game" title="${expectedReady ? "应用到游戏" : "游戏当前首发有空缺"}" ${canApply ? "" : "disabled"}>✓</button>
+       ${state.writebackCanUndo ? `<button id="undo-game" title="撤销写回" ${state.writebackBusy ? "disabled" : ""}>↺</button>` : ""}
      </div>`
     : `<button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>`;
   body.innerHTML = `
@@ -91,7 +94,7 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     ${result.congested ? `<p class="warn">赛程密集</p>` : ""}
     <table>${rows.join("")}</table>
     ${actions}
-    ${state.writebackMessage ? `<p class="dim" id="writeback-note">${state.writebackMessage}</p>` : ""}
+    ${state.writebackMessage ? `<p class="writeback-note${state.writebackError ? " warn" : ""}" id="writeback-note">${state.writebackMessage}</p>` : ""}
   `;
   const slider = body.querySelector("#rotation");
   slider.addEventListener("pointerdown", () => {
