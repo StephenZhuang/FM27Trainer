@@ -1,0 +1,53 @@
+[
+  {
+    "uid": 101,
+    "name": "前锋甲",
+    "age": 24,
+    "nation": "England",
+    "positions": ["st", "amc"],
+    "currentAbility": 140,
+    "potentialAbility": 150,
+    "contractExpires": "2036-06-30",
+    "squadStatus": 3,
+    "transferValue": 25000000,
+    "transferListed": false,
+    "loanListed": false,
+    "positionRatings": { "gk": 1, "sw": 2, "dl": 1, "dc": 4, "dr": 1, "dm": 5, "ml": 8, "mc": 10, "mr": 8, "aml": 12, "amc": 15, "amr": 12, "st": 18, "wbl": 1, "wbr": 1 },
+    "attributes": { "finishing": 16, "off_the_ball": 15, "anticipation": 14, "composure": 13, "technique": 14, "first_touch": 14, "acceleration": 15, "pace": 15, "consistency": 14 },
+    "member": { "uid": 101, "playsHere": true, "loan": null, "condition": 8500, "matchSharpness": 7500, "jadedness": 50, "morale": 15, "injuries": 0, "bans": 0 }
+  },
+  {
+    "uid": 102,
+    "name": "中场乙",
+    "age": 20,
+    "nation": "Spain",
+    "positions": ["mc", "dm"],
+    "currentAbility": 120,
+    "potentialAbility": 150,
+    "contractExpires": "2035-07-31",
+    "squadStatus": 10,
+    "transferValue": 12000000,
+    "transferListed": false,
+    "loanListed": false,
+    "positionRatings": { "gk": 1, "sw": 2, "dl": 2, "dc": 5, "dr": 2, "dm": 16, "ml": 6, "mc": 17, "mr": 6, "aml": 4, "amc": 12, "amr": 4, "st": 2, "wbl": 2, "wbr": 2 },
+    "attributes": { "passing": 15, "tackling": 12, "vision": 14, "decisions": 13, "technique": 14, "work_rate": 15, "stamina": 14, "consistency": 12 },
+    "member": { "uid": 102, "playsHere": true, "loan": null, "condition": 5500, "matchSharpness": 4000, "jadedness": 400, "morale": 12, "injuries": 0, "bans": 0 }
+  },
+  {
+    "uid": 103,
+    "name": "后卫丙",
+    "age": 33,
+    "nation": "England",
+    "positions": ["dc"],
+    "currentAbility": 130,
+    "potentialAbility": 130,
+    "contractExpires": "2034-01-31",
+    "squadStatus": 7,
+    "transferValue": 800000,
+    "transferListed": false,
+    "loanListed": false,
+    "positionRatings": { "gk": 1, "sw": 10, "dl": 8, "dc": 16, "dr": 8, "dm": 8, "ml": 2, "mc": 5, "mr": 2, "aml": 1, "amc": 1, "amr": 1, "st": 1, "wbl": 2, "wbr": 2 },
+    "attributes": { "marking": 15, "tackling": 15, "heading": 14, "positioning": 15, "jumping_reach": 13, "strength": 14, "concentration": 13, "anticipation": 14, "composure": 12, "decisions": 13, "bravery": 14, "pace": 9 },
+    "member": { "uid": 103, "playsHere": true, "loan": null, "condition": 7000, "matchSharpness": 6000, "jadedness": 100, "morale": 10, "injuries": 1, "bans": 0 }
+  }
+]
