@@ -107,6 +107,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bcdec_rs"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d521509f38a9ab0fce76656a0416161ee5d42c1eab6672b958391e2ac7a0e31"
+
+[[package]]
 name = "bit-set"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -783,10 +789,39 @@ dependencies = [
 name = "fm27trainer"
 version = "0.1.0"
 dependencies = [
+ "fmlibre-core",
+ "fmlibre-mem",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+]
+
+[[package]]
+name = "fmlibre-core"
+version = "0.5.6"
+source = "git+https://github.com/tozmoz/FMLibreEditor.git?rev=eec46c6ec9e28960879d28cad23a58fe41b1e2f0#eec46c6ec9e28960879d28cad23a58fe41b1e2f0"
+dependencies = [
+ "bcdec_rs",
+ "flate2",
+ "fmlibre-mem",
+ "lz4_flex",
+ "memchr",
+ "png",
+ "serde",
+ "serde_json",
+ "toml",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "fmlibre-mem"
+version = "0.5.6"
+source = "git+https://github.com/tozmoz/FMLibreEditor.git?rev=eec46c6ec9e28960879d28cad23a58fe41b1e2f0#eec46c6ec9e28960879d28cad23a58fe41b1e2f0"
+dependencies = [
+ "libc",
+ "mach2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1779,6 +1814,18 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lz4_flex"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
+
+[[package]]
+name = "mach2"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b0d28e293f2b8c9d2b2d1c0193bd3c1cbdc0d2cf396888dc01162f7cf9d6c3f3"
 
 [[package]]
 name = "markup5ever"
@@ -3517,6 +3564,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"

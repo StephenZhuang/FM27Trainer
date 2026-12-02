@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eec46c6ec9e28960879d28cad23a58fe41b1e2f0" }
+fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eec46c6ec9e28960879d28cad23a58fe41b1e2f0" }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
