@@ -873,8 +873,10 @@ export class Poller {
     this.lightTimer = 0;
     this.midTimer = 0;
     this.collapsed = false;
+    this.stopped = false;
     this.lightBusy = false;
     this.midBusy = false;
+    this.midPending = false;
     this.heavy = null;
     this.loads = null;
     this.gameDate = null;
@@ -888,16 +890,24 @@ export class Poller {
   }
 
   emit() {
-    for (const listener of this.listeners) listener(this.state);
+    for (const listener of this.listeners) {
+      try {
+        listener(this.state);
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 
   start() {
+    this.stopped = false;
     this.scheduleLight();
     this.scheduleMid();
     void this.refreshLight();
   }
 
   stop() {
+    this.stopped = true;
     clearTimeout(this.lightTimer);
     clearTimeout(this.midTimer);
   }
@@ -910,17 +920,25 @@ export class Poller {
 
   scheduleLight(delay) {
     clearTimeout(this.lightTimer);
+    if (this.stopped) return;
     this.lightTimer = setTimeout(async () => {
-      await this.refreshLight();
-      this.scheduleLight();
+      try {
+        await this.refreshLight();
+      } finally {
+        if (!this.stopped) this.scheduleLight();
+      }
     }, delay ?? (this.collapsed ? LIGHT_COLLAPSED_MS : LIGHT_MS));
   }
 
   scheduleMid() {
     clearTimeout(this.midTimer);
+    if (this.stopped) return;
     this.midTimer = setTimeout(async () => {
-      await this.refreshMid();
-      this.scheduleMid();
+      try {
+        await this.refreshMid();
+      } finally {
+        if (!this.stopped) this.scheduleMid();
+      }
     }, MID_MS);
   }
 
@@ -952,7 +970,10 @@ export class Poller {
   }
 
   async refreshMid() {
-    if (this.midBusy) return;
+    if (this.midBusy) {
+      this.midPending = true;
+      return;
+    }
     this.midBusy = true;
     try {
       const [tactics, finances, fixtures, details] = await Promise.allSettled([
@@ -965,16 +986,26 @@ export class Poller {
       this.emit();
     } finally {
       this.midBusy = false;
+      if (this.midPending) {
+        this.midPending = false;
+        void this.refreshMid();
+      }
     }
   }
 
   async search(filter = {}, order = {}, limit) {
-    if (this.heavy && Date.now() - this.heavy.at < HEAVY_TTL_MS && this.heavy.gameDate === this.gameDate) {
-      return this.heavy.data;
+    const key = JSON.stringify([filter, order, limit]);
+    if (
+      this.heavy &&
+      Date.now() - this.heavy.at < HEAVY_TTL_MS &&
+      this.heavy.gameDate === this.gameDate &&
+      this.heavy.key === key
+    ) {
+      return { ok: true, data: this.heavy.data };
     }
     const result = await api.search(filter, order, limit);
     if (result.ok) {
-      this.heavy = { at: Date.now(), gameDate: this.gameDate, data: result.data };
+      this.heavy = { at: Date.now(), gameDate: this.gameDate, key, data: result.data };
     }
     return result;
   }
@@ -1056,20 +1087,26 @@ document.querySelector("#bridge-check").addEventListener("click", async () => {
   }
 });
 
-document.querySelector("#bridge-setup").addEventListener("click", async () => {
+document.querySelector("#bridge-setup").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
   bridgeStatusEl.textContent = "设置中…";
-  const result = await api.bridgeSetup();
-  if (!result.ok) {
-    bridgeStatusEl.textContent = result.message;
-    return;
-  }
-  const info = result.data;
-  if (info === null) {
-    bridgeStatusEl.textContent = "Windows 无需桥接";
-  } else if (info.ready) {
-    bridgeStatusEl.textContent = "已就绪";
-  } else {
-    bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+  try {
+    const result = await api.bridgeSetup();
+    if (!result.ok) {
+      bridgeStatusEl.textContent = result.message;
+      return;
+    }
+    const info = result.data;
+    if (info === null) {
+      bridgeStatusEl.textContent = "Windows 无需桥接";
+    } else if (info.ready) {
+      bridgeStatusEl.textContent = "已就绪";
+    } else {
+      bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+    }
+  } finally {
+    button.disabled = false;
   }
 });
 ```
@@ -1077,6 +1114,10 @@ document.querySelector("#bridge-setup").addEventListener("click", async () => {
 - [ ] **Step 4: 更新 `src/styles.css`（本任务版本，Task 6 再加折叠态）**
 
 ```css
+:root {
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -1221,6 +1262,12 @@ dev 运行中。Expected：
 git add src/api.js src/poll.js src/main.js src/styles.css
 git commit -m "feat: add frontend data layer with tiered refresh scheduling"
 ```
+
+> 质量审查备注（2026-12-02）：初版（8d41a6c）经审查后补强——`stop()` 置 stopped 标志防
+> 定时器重排泄漏、`emit` 隔离单监听器异常、`refreshMid` 用 midPending 补跑被丢失的立即刷新、
+> `search` 缓存键含 filter/order/limit 且命中统一返回 `{ok,data}` 形态；`styles.css` 补回
+> `color-scheme: dark`；桥接设置按钮执行中禁用防重复写入。`refreshMid` 的 allSettled 结果
+> 暂保持双层包装 `{status, value:{ok,…}}`，Phase 2 消费时再决定是否展平。
 
 ---
 
@@ -1439,20 +1486,26 @@ document.querySelector("#bridge-check").addEventListener("click", async () => {
   }
 });
 
-document.querySelector("#bridge-setup").addEventListener("click", async () => {
+document.querySelector("#bridge-setup").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
   bridgeStatusEl.textContent = "设置中…";
-  const result = await api.bridgeSetup();
-  if (!result.ok) {
-    bridgeStatusEl.textContent = result.message;
-    return;
-  }
-  const info = result.data;
-  if (info === null) {
-    bridgeStatusEl.textContent = "Windows 无需桥接";
-  } else if (info.ready) {
-    bridgeStatusEl.textContent = "已就绪";
-  } else {
-    bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+  try {
+    const result = await api.bridgeSetup();
+    if (!result.ok) {
+      bridgeStatusEl.textContent = result.message;
+      return;
+    }
+    const info = result.data;
+    if (info === null) {
+      bridgeStatusEl.textContent = "Windows 无需桥接";
+    } else if (info.ready) {
+      bridgeStatusEl.textContent = "已就绪";
+    } else {
+      bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+    }
+  } finally {
+    button.disabled = false;
   }
 });
 ```
