@@ -46,13 +46,13 @@
 
 **契约：** `role_catalog()` → `{ positions, personality, attributeGroups, roles, scoutPositions }`。纯静态表导出，与游戏会话无关；不依赖 with_game（游戏不在也能取）。
 
-- [ ] **Step 1: 在 `src-tauri/src/snapshot.rs` 顶部 `use` 增补**
+- [x] **Step 1: 在 `src-tauri/src/snapshot.rs` 顶部 `use` 增补**
 
 ```rust
 use fmlibre_core::{Role, ScoutPosition, ROLES, SCOUT_POSITIONS};
 ```
 
-- [ ] **Step 2: 追加命令实现**
+- [x] **Step 2: 追加命令实现**
 
 ```rust
 #[derive(Debug, Serialize)]
@@ -88,13 +88,13 @@ pub async fn role_catalog() -> Result<CatalogSnapshot, SnapshotError> {
 
 `Role`/`ScoutPosition` 均已 `Serialize`（camelCase，`Role.mask` 已 `#[serde(skip)]`）；`POSITIONS`/`PERSONALITY`/`ATTRIBUTE_GROUPS` 已在现有 `use` 中。
 
-- [ ] **Step 3: 在 `src-tauri/src/lib.rs` 注册**
+- [x] **Step 3: 在 `src-tauri/src/lib.rs` 注册**
 
 ```rust
 snapshot::role_catalog,
 ```
 
-- [ ] **Step 4: 验证编译**
+- [x] **Step 4: 验证编译**
 
 ```bash
 cd /Users/stephenzhuang/workspace/qoderWorkspace/FM27Trainer
@@ -104,13 +104,13 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
 Expected: 通过。
 
-- [ ] **Step 5: `src/api.js` 加方法**
+- [x] **Step 5: `src/api.js` 加方法**
 
 ```js
   catalog: () => call("role_catalog"),
 ```
 
-- [ ] **Step 6: 真机验证**
+- [x] **Step 6: 真机验证**
 
 dev 运行中，WebView 控制台：
 
@@ -119,7 +119,7 @@ await window.__TAURI__.core.invoke("role_catalog")
 // roles.length 应 ≥40（两阶段共约 50）；scoutPositions.length === 14；positions.length === 15；personality.length === 8
 ```
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add src-tauri/src/snapshot.rs src-tauri/src/lib.rs src/api.js
@@ -138,7 +138,7 @@ git commit -m "feat: add role_catalog command exporting upstream role weight tab
 
 **约定：** 默认阈值集中在此文件；设置面板与规则函数一律从 `mergedThresholds(settings)` 取，禁止散落魔法数。
 
-- [ ] **Step 1: 安装 vitest 并加 scripts**
+- [x] **Step 1: 安装 vitest 并加 scripts**
 
 ```bash
 cd /Users/stephenzhuang/workspace/qoderWorkspace/FM27Trainer
@@ -152,7 +152,7 @@ npm install -D vitest
     "test:watch": "vitest"
 ```
 
-- [ ] **Step 2: 写失败测试 `tests/rules/thresholds.test.js`**
+- [x] **Step 2: 写失败测试 `tests/rules/thresholds.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -185,7 +185,7 @@ describe("thresholds", () => {
 });
 ```
 
-- [ ] **Step 3: 跑测试确认失败**
+- [x] **Step 3: 跑测试确认失败**
 
 ```bash
 npx vitest run tests/rules/thresholds.test.js
@@ -193,7 +193,7 @@ npx vitest run tests/rules/thresholds.test.js
 
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 4: 实现 `src/rules/thresholds.js`**
+- [x] **Step 4: 实现 `src/rules/thresholds.js`**
 
 ```js
 // 全部默认阈值集中定义；口径见 spec「规则引擎」节与 .qoder/rules/40-analysis-rules.md。
@@ -240,7 +240,7 @@ export function mergedThresholds(settings = {}) {
 ```
 
 
-- [ ] **Step 5: `tests/fixtures/players.json`（供后续任务复用）**
+- [x] **Step 5: `tests/fixtures/players.json`（供后续任务复用）**
 
 结构与 `snapshot_squad` 返回的 `squad[]` 元素一致（节选字段）：
 
@@ -302,7 +302,7 @@ export function mergedThresholds(settings = {}) {
 
 （`squadStatus` 为游戏合同状态码：1/2/15 关键、3 常规首发、4/5/7/9/14/16/17/20/21 边缘、10/11/13 新星、22 冗员；测试日 2034-08-18。）
 
-- [ ] **Step 6: 跑测试确认通过**
+- [x] **Step 6: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -310,7 +310,7 @@ npx vitest run
 
 Expected: PASS（3 个用例）。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add package.json package-lock.json src/rules/thresholds.js tests/
@@ -327,7 +327,7 @@ git commit -m "test: introduce vitest with centralized thresholds module"
 
 > 实现说明：`tests/fixtures/catalog.json` 不在仓库里手写全量上游权重表（太长且易漂移）；测试用**最小目录**：见 Step 1 内容。真实运行时目录永远来自后端命令。
 
-- [ ] **Step 1: 写 `tests/fixtures/catalog.json`（最小可用目录）**
+- [x] **Step 1: 写 `tests/fixtures/catalog.json`（最小可用目录）**
 
 ```json
 {
@@ -352,7 +352,7 @@ git commit -m "test: introduce vitest with centralized thresholds module"
 }
 ```
 
-- [ ] **Step 2: 写失败测试 `tests/rules/primitives.test.js`**
+- [x] **Step 2: 写失败测试 `tests/rules/primitives.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -450,7 +450,7 @@ describe("positionDepth（位置深度图）", () => {
 });
 ```
 
-- [ ] **Step 3: 跑测试确认失败**
+- [x] **Step 3: 跑测试确认失败**
 
 ```bash
 npx vitest run tests/rules/primitives.test.js
@@ -458,7 +458,7 @@ npx vitest run tests/rules/primitives.test.js
 
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 4: 实现 `src/rules/primitives.js`**
+- [x] **Step 4: 实现 `src/rules/primitives.js`**
 
 ```js
 import { DEFAULTS } from "./thresholds.js";
@@ -548,7 +548,7 @@ export function calculateFits(squad, catalog) {
 }
 ```
 
-- [ ] **Step 5: 跑测试确认通过**
+- [x] **Step 5: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -556,7 +556,7 @@ npx vitest run
 
 Expected: 全部 PASS。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add src/rules/primitives.js tests/rules/primitives.test.js tests/fixtures/catalog.json
@@ -576,7 +576,7 @@ git commit -m "feat: add rule engine primitives mirroring upstream scouting form
 - 卖出：年龄 ≥ 卖出线（默认 30）且（适配不足 / 贡献低于工资档 / 位置饱和有更优者）且身价 ≥ 下限 → 卖。
 - 不续约（放）：合同 ≤ 6 个月且边缘球员。
 
-- [ ] **Step 1: 写失败测试 `tests/rules/contracts.test.js`**
+- [x] **Step 1: 写失败测试 `tests/rules/contracts.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -655,7 +655,7 @@ describe("contractAdvice", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 ```bash
 npx vitest run tests/rules/contracts.test.js
@@ -663,7 +663,7 @@ npx vitest run tests/rules/contracts.test.js
 
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 `src/rules/contracts.js`**
+- [x] **Step 3: 实现 `src/rules/contracts.js`**
 
 ```js
 import { DEFAULTS } from "./thresholds.js";
@@ -734,7 +734,7 @@ export function monthsBetween(today, expires) {
 
 **说明：** `squadStatus` 与 `bestFit` 由派生层合并提供（Task 8：`squadStatus` 来自 details 的 `contract.squadStatus`，`bestFit` = 该球员全部位置 fit 最大值）。无详情数据时按 bestFit 相对基准回退。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -742,7 +742,7 @@ npx vitest run
 
 Expected: 全部 PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src/rules/contracts.js tests/rules/contracts.test.js
@@ -759,7 +759,7 @@ git commit -m "feat: add contract renewal and sale advice rules (card 4)"
 
 **口径（spec 卡 2）：** 按位置组深度排序；字段：适配分、CA/PA、年龄、性格 8 项、隐藏 5 项、合同剩余、身价、周薪；支持按 适配/潜力/性格 切换排序；自动标签 留/卖/租（年轻且位置饱和 → 租）。
 
-- [ ] **Step 1: 写失败测试 `tests/rules/positions.test.js`**
+- [x] **Step 1: 写失败测试 `tests/rules/positions.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -847,7 +847,7 @@ describe("positionGroups", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 ```bash
 npx vitest run tests/rules/positions.test.js
@@ -855,7 +855,7 @@ npx vitest run tests/rules/positions.test.js
 
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 `src/rules/positions.js`**
+- [x] **Step 3: 实现 `src/rules/positions.js`**
 
 ```js
 import { DEFAULTS } from "./thresholds.js";
@@ -910,7 +910,7 @@ function sortRows(rows, position, sortBy) {
 
 **说明：** 性格 8 项来自详情数据（`PlayerDetails.personality`），派生层按 uid 合并到 `player.personality`；缺失时按 0 处理保持稳定排序。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -918,7 +918,7 @@ npx vitest run
 
 Expected: 全部 PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src/rules/positions.js tests/rules/positions.test.js
@@ -941,7 +941,7 @@ git commit -m "feat: add position group depth ranking rules (card 2)"
 - 赛程密集（未来 congestDays 天内 ≥congestMatches 场）→ 整体轮换建议标记。
 - 对照卡：按槽位顺序输出 XI + 替补文本。
 
-- [ ] **Step 1: 写失败测试 `tests/rules/selection.test.js`**
+- [x] **Step 1: 写失败测试 `tests/rules/selection.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -1062,7 +1062,7 @@ describe("pickXI", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 ```bash
 npx vitest run tests/rules/selection.test.js
@@ -1070,7 +1070,7 @@ npx vitest run tests/rules/selection.test.js
 
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 `src/rules/selection.js`**
+- [x] **Step 3: 实现 `src/rules/selection.js`**
 
 ```js
 import { DEFAULTS } from "./thresholds.js";
@@ -1174,7 +1174,7 @@ export function lineupText(result, squad) {
 
 **说明：** `assign` 的三轮职责边界在质量审查时允许微调（保证：红警不首发、锁定不重复、槽位填满优先自然位）；测试断言为行为契约，实现细节可优化。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -1182,7 +1182,7 @@ npx vitest run
 
 Expected: 全部 PASS。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src/rules/selection.js tests/rules/selection.test.js
@@ -1202,7 +1202,7 @@ git commit -m "feat: add starting XI selection and rotation rules (card 1)"
 
 **契约：** `scout_position(request)` → `Scouted`（上游序列化：suggestions/squad/transferBudget/wageRoom/examined/candidates/eligible）。`request` 为上游 `ScoutRequest`（camelCase，全字段可选默认）：`{ position, inPossession?, outOfPossession?, purpose, minAge?, maxAge?, maxFee?, minProbability?, noFreeAgents, order, limit }`。买入方预算取当前财政（transferBudget + wageBudget）。
 
-- [ ] **Step 1: `src-tauri/src/game.rs` 改造**
+- [x] **Step 1: `src-tauri/src/game.rs` 改造**
 
 `SnapshotError` 增加 `rejected` 构造（请求 / 游戏状态类错误，保留会话不重建），并把 kind 注释更新为四种：
 
@@ -1261,7 +1261,7 @@ pub struct Game {
         })
 ```
 
-- [ ] **Step 2: `src-tauri/src/snapshot.rs` 追加 scout 命令**
+- [x] **Step 2: `src-tauri/src/snapshot.rs` 追加 scout 命令**
 
 顶部 `use` 增补：
 
@@ -1304,9 +1304,9 @@ pub async fn scout_position(
 }
 ```
 
-- [ ] **Step 3: `src-tauri/src/lib.rs` 注册 `snapshot::scout_position`**
+- [x] **Step 3: `src-tauri/src/lib.rs` 注册 `snapshot::scout_position`**
 
-- [ ] **Step 4: 验证编译 + 真机验证**
+- [x] **Step 4: 验证编译 + 真机验证**
 
 ```bash
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
@@ -1319,7 +1319,7 @@ await window.__TAURI__.core.invoke("scout_position", { request: { position: "st"
 // suggestions.length ≤ 5；每人有 fit/probability/fee/wage/score；examined > 50000
 ```
 
-- [ ] **Step 5: 写失败测试 `tests/rules/transfers.test.js`**
+- [x] **Step 5: 写失败测试 `tests/rules/transfers.test.js`**
 
 ```js
 import { describe, expect, it } from "vitest";
@@ -1371,7 +1371,7 @@ describe("findShortfalls", () => {
 });
 ```
 
-- [ ] **Step 6: 跑测试确认失败 → 实现 `src/rules/transfers.js`**
+- [x] **Step 6: 跑测试确认失败 → 实现 `src/rules/transfers.js`**
 
 ```js
 import { DEFAULTS } from "./thresholds.js";
@@ -1417,7 +1417,7 @@ export function findShortfalls({ squad, thresholds = DEFAULTS } = {}) {
 }
 ```
 
-- [ ] **Step 7: 跑测试确认通过**
+- [x] **Step 7: 跑测试确认通过**
 
 ```bash
 npx vitest run
@@ -1425,7 +1425,7 @@ npx vitest run
 
 Expected: 全部 PASS。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add src-tauri/src/game.rs src-tauri/src/snapshot.rs src-tauri/src/lib.rs src/rules/transfers.js tests/rules/transfers.test.js
@@ -1448,7 +1448,7 @@ git commit -m "feat: add scout_position command and transfer shortfall rules (ca
 
 **UI 约定（用户偏好）：** 无解释性句子；卡片标题保留四卡名；数据行 + 标签；卡片内操作按钮贴右下角、纯图标。
 
-- [ ] **Step 1: `src/catalog.js`**
+- [x] **Step 1: `src/catalog.js`**
 
 ```js
 import { api } from "./api.js";
@@ -1464,7 +1464,7 @@ export async function loadCatalog() {
 }
 ```
 
-- [ ] **Step 2: `src/cards.js` 渲染实现**
+- [x] **Step 2: `src/cards.js` 渲染实现**
 
 ```js
 import { availability } from "./rules/primitives.js";
@@ -1731,7 +1731,7 @@ function formatValue(value) {
 
 **说明：** 卡② 主行展示 适配/CA-PA/年龄/职业素养/合同/身价/标签；点击行展开 性格 8 项、隐藏 5 项与周薪。位置组与排序（适配/潜力/性格）chips 状态持久化在 settings。卡① 每槽「锁」按钮把首发锁定到该槽位置（锁定后该球员不参与其他槽分配，红警也不再排除——玩家显式决定）。扫描结果按短板位置分组展示「即战力 / 潜力股」，含适配/概率/费用/工资。
 
-- [ ] **Step 3: `src/main.js` 接线（完整）**
+- [x] **Step 3: `src/main.js` 接线（完整）**
 
 新增 import 与四卡容器；完整文件如下（保留原有壳层 / 桥接逻辑；`settings.js` 在本任务 Step 4 创建，本步骤先落 main.js，构建验证放在 Step 8）：
 
@@ -2038,7 +2038,7 @@ async function boot() {
 boot().catch((error) => console.error(error));
 ```
 
-- [ ] **Step 4: `src/settings.js`（本任务仅持久化，面板 Task 9 扩展）与 `src/api.js` 增加 scout**
+- [x] **Step 4: `src/settings.js`（本任务仅持久化，面板 Task 9 扩展）与 `src/api.js` 增加 scout**
 
 ```js
 // src/settings.js
@@ -2068,7 +2068,7 @@ const invoke = window.__TAURI__?.core?.invoke ?? (() => Promise.reject(new Error
   scout: (request) => call("scout_position", { request }),
 ```
 
-- [ ] **Step 4b: `src/shell.js` 非 Tauri 守卫**
+- [x] **Step 4b: `src/shell.js` 非 Tauri 守卫**
 
 `main.js` 模块顶层 `new Shell()` 会立即访问 `window.__TAURI__.window`；浏览器直接打开 dev URL（fixture 预览）时 `__TAURI__` 缺失会让整个 main.js 崩溃。五处守卫：
 
@@ -2089,7 +2089,7 @@ if (!this.win) return this.stored.alwaysOnTop;
 void this.win?.close();
 ```
 
-- [ ] **Step 5: 四卡容器改造（在 `src/main.js` 模板字符串内，`index.html` 不动）**
+- [x] **Step 5: 四卡容器改造（在 `src/main.js` 模板字符串内，`index.html` 不动）**
 
 四卡从占位改为（已含在 Step 3 完整代码中，此处对照检查）：
 
@@ -2102,7 +2102,7 @@ void this.win?.close();
 </main>
 ```
 
-- [ ] **Step 6: styles.css 增补卡片样式**
+- [x] **Step 6: styles.css 增补卡片样式**
 
 ```css
 .card table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -2126,7 +2126,7 @@ void this.win?.close();
 .tag-keep { color: #888; } .tag-loan { color: #64b5f6; }
 ```
 
-- [ ] **Step 7: `src/fixtures/offline.json`（离线样例，字段与真实命令返回一致；`catalog` 为精简目录，使 fixture 模式自包含）**
+- [x] **Step 7: `src/fixtures/offline.json`（离线样例，字段与真实命令返回一致；`catalog` 为精简目录，使 fixture 模式自包含）**
 
 ```json
 {
@@ -2255,7 +2255,7 @@ void this.win?.close();
 }
 ```
 
-- [ ] **Step 8: 构建 + 离线 fixture 手测 + 真机手测**
+- [x] **Step 8: 构建 + 离线 fixture 手测 + 真机手测**
 
 ```bash
 npm run build
@@ -2265,7 +2265,7 @@ dev 运行中：
 - 带 `?fixture` 打开（开发期，Vite dev URL 附加）验证四卡在无游戏数据下的渲染路径（约克城假数据：卡① 4 槽、卡④ 乙续/丙放）；
 - 正常模式验证四卡真实出数（真实约克城 35 人），点击「扫描」返回即战力/潜力股两组。
 
-- [ ] **Step 9: 提交**
+- [x] **Step 9: 提交**
 
 ```bash
 git add src/catalog.js src/cards.js src/settings.js src/fixtures/offline.json src/main.js src/styles.css src/api.js
@@ -2283,7 +2283,7 @@ git commit -m "feat: render four decision cards from rule engine"
 
 **约定：** 数值项用 `<input type="number">` 直接输入（用户偏好，不用步进器）；全部设置持久化 `localStorage["fm27.settings"]`（`rotation` / `locks` / `positionGroup` / `positionSort` / `excludePositions` 与阈值同存一个对象）；界面中文。
 
-- [ ] **Step 1: `src/settings.js` 完整版（在 Task 8 的 load/save 基础上追加）**
+- [x] **Step 1: `src/settings.js` 完整版（在 Task 8 的 load/save 基础上追加）**
 
 ```js
 import { DEFAULTS } from "./rules/thresholds.js";
@@ -2365,7 +2365,7 @@ export function renderSettingsPanel(container, settings, catalog, onChange) {
 }
 ```
 
-- [ ] **Step 2: main.js 接线**
+- [x] **Step 2: main.js 接线**
 
 模板在桥接设置 details 之后追加：
 
@@ -2391,7 +2391,7 @@ function renderSettings() {
 
 `boot()` 中 `await ensureCatalog();` 之后、fixture 判断之前调用 `renderSettings();`。
 
-- [ ] **Step 3: styles.css 增补设置面板样式**
+- [x] **Step 3: styles.css 增补设置面板样式**
 
 ```css
 .settings .fields { display: flex; flex-direction: column; gap: 4px; }
@@ -2401,7 +2401,7 @@ function renderSettings() {
 .settings .exclude label { display: inline-flex; align-items: center; gap: 2px; }
 ```
 
-- [ ] **Step 4: 构建 + 手测**
+- [x] **Step 4: 构建 + 手测**
 
 ```bash
 npm run build
@@ -2409,7 +2409,7 @@ npm run build
 
 手测：改轮换档 → 卡① 首发变化；改合同预警月数 → 卡④ 列表变化；勾选排除位置 → 卡③ 不再显示该位置；重启应用 → 设置全部保留；卡① 锁定按钮点击后重渲染仍锁定。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add src/settings.js src/main.js src/styles.css
@@ -2447,6 +2447,36 @@ git commit -m "docs: record Phase 2 acceptance"
 
 ---
 
+## 验收记录
+
+**日期：** 2026-12-02　**分支：** feature/phase2-rules-engine
+
+### 代码侧预验证（AI 执行，非真机）
+
+- **测试与构建：** vitest 6 文件 42 用例全绿（原语 / 阈值 / 四卡规则 / 短板判定）；`npm run build` 通过（18 modules）。
+- **浏览器 fixture 冒烟（http://localhost:1420/?fixture）：** 状态栏「约克城 · 2034-08-18 · 3 人 · 红警 2」；卡① DC/MC/MC 空缺 + 前锋甲 + 赛程密集 + 轮换滑块 + 锁定按钮；卡② 位置组切换、适配/潜力/性格排序、行展开（性格 8 项 / 隐藏 5 项 / 周薪）；卡③ 短板行（DC 人少 老化 / MC 人少 / ST 人少）与扫描错误路径（Tauri 未注入时按钮恢复可用）；卡④ 续/放标签。交互：展开行跨 7s 轮询保持、滑块拖动不被打断、扫描在途按钮禁用。
+- **设置面板冒烟：** 11 项数值 + 3 个排除位置复选框渲染正确；勾选排除 DC → 卡③ DC 行即时消失；sellAge / contractReleaseMonths / excludePositions 变更持久化并在 reload 后保留；恢复默认值无残留。
+- **滚动修复（70395f1）：** 内容超窗时 `#app` 非 flex 容器导致整体被 `overflow:hidden` 裁切且无法滚动；改为纵向 flex 后卡片区可滚、设置面板完整可见（720 高实测无溢出；400px 极矮窗口双面板全展开仍裁切，已登记不阻塞）。
+- **审查记录：** Task 1–9 均通过 spec 合规审查与质量审查（含修复后复审）；三处规则口径经用户确认按现状（见风险与备注）。Phase 2 整体终审（38 提交）CHANGES REQUESTED 后已修复：即战力按 spec 补 24–29 岁 + 预算内过滤、换日/换档清空旧扫描结果（8899981）；潜力股 ≤23 岁与职业素养优先受上游能力限制，待用户确认处理方向（见风险与备注）。
+
+### macOS 真机验收（待用户统一验收，未执行）
+
+- [ ] 四卡全部出数（选人 11 槽 + 替补；同位置分组；短板；合同建议）
+- [ ] 选人卡：游戏内设球员受伤 → ≤7s 红警替换
+- [ ] 选人卡：锁定按钮固定位置、刷新保持、再点解除
+- [ ] 同位置卡：排序切换有效；行展开性格 8 项 / 隐藏 5 项 / 周薪
+- [ ] 转会卡：扫描返回即战力/潜力股两组 + 费用/工资
+- [ ] 设置修改即时生效且持久化
+- [ ] 对照卡复制按钮输出合理文本
+- [ ] 抽查 3 条与游戏内事实一致（1 名球员 fit 手算、1 组同位置排序、1 条合同建议）
+- [ ] 应用内存占用观察（ClubIndex 常驻，数十 MB 量级估算）
+
+### Windows
+
+挂起，待用户实机验收（Windows 机器暂不可用）。本记录不含任何 Windows 结论。
+
+---
+
 ## 风险与备注
 
 - **fit 公式漂移：** 前端复刻的是上游 rev `eec46c6` 的公式（scouting.rs:1196-1286）。升级 fmlibre-core rev 时必须对照上游 diff 检查 `weights/role_rating/position_factor/Measure::of` 是否变化，并同步 `primitives.js`。
@@ -2458,6 +2488,12 @@ git commit -m "docs: record Phase 2 acceptance"
 - **UI 验收：** 与 Phase 1 相同，AI 不得代填 Windows 与用户手测结论。
 - **卡④ 口径已确认（2026-12-02 用户确认按现状）：** ①高潜边缘球员（同时命中「合同≤6 月+边缘→放」与「合同≤12 月+年轻高潜→续」）按 放→卖→续 顺序判为「放」；②合同状态「新星」码 10/11/13 不参与 key/fringe 分组，只按数值口径（年龄≤21 且 PA−CA≥10）判年轻高潜。
 - **卡② 口径已确认（2026-12-02 用户确认按现状）：** 「位置饱和」取组内 ≥3 人且排名 ≥3（rank≥2）；「卖」标签年龄线为 sellAge−2（默认 28），与卡④卖出线（sellAge，默认 30）不同。
-- **设置面板已知取舍（Task 9 质量审查登记，不阻塞）：** ①数值输入清空后 change 会写入 0（计划明文行为），越界值不按 min/max 夹取；②卡①轮换滑块与设置面板「轮换档」两个入口不同步——面板仅在启动时渲染一次，滑块改动不会反映到面板输入框（reload 后同步）；③renderSettings 回调与 handlers.onSettingsChange 逻辑重复（计划明文）。
+- **卡③ 与 spec 偏差待用户确认（终审发现，2026-12-02）：**
+  ①即战力「24–29 岁、预算内」已按 spec 补实现（firstTeam 请求传 minAge:24/maxAge:29/maxFee:全额转会预算，8899981）；
+  ②潜力股 spec 为「≤23 岁」，上游 Future purpose 硬顶 `PROSPECT_AGE=21`（scouting.rs:1332、1381），传 maxAge:23 实际仍被收窄到 21——需用户确认改 spec 为 ≤21 或接受 21 上限；
+  ③潜力股「职业素养优先」：scout 输出的 PlayerSummary 不含职业素养（属性被 serde skip），前端无数据可排序——需用户确认改 spec 为「潜力优先」（上游 Future 排序 = 0.35 fit + 0.35 potential + 0.3 probability）或另行实现；
+  ④即战力「CA 达现有水准粗筛」：上游 FirstTeam 以 fit > 队内最佳 fit 粗筛（比 CA 更贴近适配目标），与 spec 字面不同但效果近似，登记不阻塞。
+- **设置面板阈值覆盖待确认（终审 Minor）：** 面板 11 项覆盖卡④全部阈值（spec「全部阈值可设置」所在节），但未覆盖 valueMin/minRating/naturalRating/depthCount/qualityGap/congest* 等卡①②口径——是否扩展待用户确认。
+- **换日/换档扫描结果：** 已修复（8899981）——游戏日或俱乐部变化时清空界面上的旧扫描结果；scoutCache 按 today 键自然失效。 ①数值输入清空后 change 会写入 0（计划明文行为），越界值不按 min/max 夹取；②卡①轮换滑块与设置面板「轮换档」两个入口不同步——面板仅在启动时渲染一次，滑块改动不会反映到面板输入框（reload 后同步）；③renderSettings 回调与 handlers.onSettingsChange 逻辑重复（计划明文）。
 - **ClubIndex 常驻内存：** Task 7 起 Game 常驻俱乐部索引（数十 MB 量级，估算值）。Task 10 真机验收时观察应用内存占用；若超预期再评估按需加载。
 - **渲染层已知取舍（Task 8 质量审查登记，不阻塞）：** ①球员名 / 俱乐部名等游戏内存字符串直插 innerHTML 未转义（本地自用，名字含 `&`/`<` 会渲染错乱而非安全问题）；②四卡渲染无逐卡 try/catch，单卡异常会中断后续卡片（异常即缺陷，交由手测暴露）；③`HEAVY_TTL_MS` 在 poll.js 与 main.js 各定义一份（不同缓存域，改动需同步）；④settings.locks 中指向已不存在球员 / 位置的无效锁无清理入口，渲染时静默忽略。
