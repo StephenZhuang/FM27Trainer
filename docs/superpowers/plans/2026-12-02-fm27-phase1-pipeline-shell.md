@@ -1642,11 +1642,15 @@ git commit -m "feat: frameless floating shell with fold and position memory"
 - [ ] 折叠/展开、位置记忆、置顶、拖拽全部符合 Task 6 Step 6
 - [ ] 折叠态轻量降频生效（状态行日期更新间隔约 30s）
 
-- [ ] **Step 2: 记录验收结果**
+- [x] **Step 2: 记录验收结果**
 
 在计划末尾追加「验收记录」小节，写入：日期、macOS 结果（逐条）、Windows 状态（挂起，待用户实机）。**不得代填 Windows 结论。**
 
-- [ ] **Step 3: 提交**
+> 执行备注（2026-12-02）：用户指示「没什么好测的，先继续推进」，跳过应用内 UI 手测；
+> 数据面改由临时探针 example 直连游戏进程实证（详见验收记录，探针文件已删除）。
+> Step 1 各 UI 检查项保持未勾选。
+
+- [x] **Step 3: 提交（`docs: record Phase 1 manual acceptance`）**
 
 ```bash
 git add docs/superpowers/plans/2026-12-02-fm27-phase1-pipeline-shell.md
@@ -1661,7 +1665,22 @@ Windows 端到端验收由用户在实机执行（Windows 无桥接，直接读�
 
 ## 验收记录
 
-（执行完成后填写）
+**日期：** 2026-12-02　**分支：** feature/phase1-pipeline-shell
+
+### macOS
+
+- **数据面（探针直连实证，通过）：** 临时 example（已删除）不经 Tauri、直连游戏进程复现 Task 2-4 读取路径：
+  俱乐部「约克城足球俱乐部」uid 744，游戏日期 2034-08-18，known_build=true，loads=1；一线队 35 人；
+  战术 1 套 / 11 槽位 / 3 副本；财政转会预算 1,402,140,077、周薪预算 5,939,670；
+  赛程未来 5 场 08-26 → 09-23 升序；球员详情 35/35 成功；搜索索引 55,673 人，默认 CA 降序首位 Lamine Yamal CA=195。
+- **UI 手测（用户选择跳过，未执行）：** 状态行出数、推进一天、存档读回、退出与重开游戏、
+  折叠降频、壳交互（折叠/位置记忆/置顶/拖拽/双击最大化）均未在应用内逐项确认；
+  IPC 通路（前端 invoke → 命令）未单独验证。`tauri dev` 启动编译运行正常，日志无 panic 与命令错误。
+- **过滤条件搜索用例（Task 4 Step 4）：** 未执行（探针仅验证默认排序路径）。
+
+### Windows
+
+挂起，待用户实机验收（Windows 机器暂不可用）。本记录不含任何 Windows 结论。
 
 ---
 
