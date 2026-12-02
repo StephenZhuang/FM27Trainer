@@ -1090,18 +1090,18 @@ export function pickXI({ slots, squad, thresholds = DEFAULTS, locks = {}, rotati
     }
   }
   // 第一轮：自然位（该槽位置是球员最佳位置之一且评分 ≥ naturalRating），未锁定他处。
-  assign(assignments, slots, squad, state, used, locks, thresholds, (player, slot) => {
+  assign(assignments, used, (player, slot) => {
     const rating = player.positionRatings?.[slot.position] ?? 0;
     const best = Math.max(...Object.values(player.positionRatings ?? {}));
     return rating >= thresholds.naturalRating && rating >= best && lockedTo(player.uid) === null;
-  }, rank, score);
+  }, rank);
   // 第二轮：次选位置（评分 ≥ naturalRating），未锁定他处。
-  assign(assignments, slots, squad, state, used, locks, thresholds, (player, slot) => {
+  assign(assignments, used, (player, slot) => {
     const rating = player.positionRatings?.[slot.position] ?? 0;
     return rating >= thresholds.naturalRating && lockedTo(player.uid) === null;
-  }, rank, score, true);
+  }, rank, true);
   // 第三轮：兜底（任意未锁定且未用球员，按该槽 fit 排序）。
-  assign(assignments, slots, squad, state, used, locks, thresholds, (player) => lockedTo(player.uid) === null, rank, score, true);
+  assign(assignments, used, (player) => lockedTo(player.uid) === null, rank, true);
 
   // 替补：每槽深度里未首发的下一个（含黄警，1–2 人）。
   for (const row of assignments) {
@@ -1128,7 +1128,7 @@ function rotationBonus(player, thresholds, rotation) {
   return bonus;
 }
 
-function assign(rows, slots, squad, state, used, locks, thresholds, eligible, rank, score, skipFilled = false) {
+function assign(rows, used, eligible, rank, skipFilled = false) {
   for (const row of rows) {
     if (skipFilled && row.starter !== null) continue;
     row.starter ??= rank(row.slot.position).find((player) => !used.has(player.uid) && eligible(player, row.slot)) ?? null;
