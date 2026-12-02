@@ -1,5 +1,6 @@
 mod game;
 mod snapshot;
+mod writeback;
 
 use game::AppState;
 use serde::Serialize;

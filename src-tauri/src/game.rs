@@ -48,6 +48,8 @@ impl SnapshotError {
 
 /// 常驻的游戏会话与索引缓存；游戏退出、读档或换档后整体重建。
 pub struct Game {
+    /// 游戏进程 pid；写回模块另开读写句柄时使用。
+    pub pid: u32,
     pub session: Session,
     pub players: PlayerIndex,
     pub club: ClubSummary,
@@ -87,6 +89,7 @@ impl Game {
             .ok_or_else(|| SnapshotError::no_save("未读档或未找到人类主教练执教的俱乐部"))?;
         let loads = session.loads();
         Ok(Self {
+            pid,
             session,
             players,
             club,
