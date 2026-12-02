@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+
+# Rust / Tauri
+target/
+src-tauri/gen/
+
+# 构建产物
+dist/
+*.log
+
+# Qoder 工具输出
+.qoder/better-harness/
+.qoder/repowiki/
