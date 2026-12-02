@@ -13,6 +13,7 @@ pub fn run() {
             snapshot::snapshot_finances,
             snapshot::snapshot_fixtures,
             snapshot::snapshot_details,
+            snapshot::search_players,
             bridge_status,
             bridge_setup_now
         ])

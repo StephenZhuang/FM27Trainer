@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use fmlibre_core::{
-    Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerSummary, SquadMember,
-    ATTRIBUTE_GROUPS, POSITIONS,
+    sort_players, Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerFilter, PlayerOrder,
+    PlayerSummary, SquadMember, ATTRIBUTE_GROUPS, POSITIONS,
 };
 use serde::Serialize;
 use tauri::State;
@@ -277,6 +277,92 @@ pub async fn snapshot_details(
     tauri::async_runtime::spawn_blocking(move || with_game(&state, read_details))
         .await
         .map_err(SnapshotError::failed)?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchSnapshot {
+    pub total: usize,
+    pub players: Vec<SearchPlayer>,
+}
+
+/// 搜索结果的球员摘要（无实时状态）。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchPlayer {
+    pub uid: u32,
+    pub name: String,
+    pub age: Option<u16>,
+    pub nation: Option<String>,
+    pub club: Option<String>,
+    pub club_uid: Option<u32>,
+    pub positions: Vec<&'static str>,
+    pub current_ability: u16,
+    pub potential_ability: i16,
+    pub contract_expires: Option<String>,
+    pub transfer_value: Option<i32>,
+    pub transfer_listed: bool,
+    pub loan_listed: bool,
+    pub position_ratings: BTreeMap<&'static str, u8>,
+    pub attributes: BTreeMap<&'static str, u8>,
+}
+
+fn search_player(summary: &PlayerSummary) -> SearchPlayer {
+    let (position_ratings, attributes) = ratings(summary);
+    SearchPlayer {
+        uid: summary.uid,
+        name: summary.name.clone(),
+        age: summary.age,
+        nation: summary.nation.clone(),
+        club: summary.club.clone(),
+        club_uid: summary.club_uid,
+        positions: summary.positions.clone(),
+        current_ability: summary.current_ability,
+        potential_ability: summary.potential_ability,
+        contract_expires: fmt_date(summary.contract_expires),
+        transfer_value: summary.transfer_value,
+        transfer_listed: summary.transfer_listed,
+        loan_listed: summary.loan_listed,
+        position_ratings,
+        attributes,
+    }
+}
+
+pub fn read_search(
+    game: &mut Game,
+    filter: PlayerFilter,
+    order: PlayerOrder,
+    limit: usize,
+) -> Result<SearchSnapshot, SnapshotError> {
+    let mut matched: Vec<&PlayerSummary> = game
+        .players
+        .iter()
+        .filter(|player| filter.matches(player))
+        .collect();
+    let total = matched.len();
+    sort_players(&mut matched, order);
+    let players = matched
+        .iter()
+        .take(limit)
+        .map(|summary| search_player(summary))
+        .collect();
+    Ok(SearchSnapshot { total, players })
+}
+
+#[tauri::command]
+pub async fn search_players(
+    state: State<'_, AppState>,
+    filter: PlayerFilter,
+    order: PlayerOrder,
+    limit: Option<usize>,
+) -> Result<SearchSnapshot, SnapshotError> {
+    let state = state.0.clone();
+    let limit = limit.unwrap_or(200).min(1000);
+    tauri::async_runtime::spawn_blocking(move || {
+        with_game(&state, |game| read_search(game, filter, order, limit))
+    })
+    .await
+    .map_err(SnapshotError::failed)?
 }
 
 #[cfg(test)]
