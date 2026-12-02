@@ -53,9 +53,9 @@ export function contractAdvice(squad, { today, thresholds = DEFAULTS } = {}) {
     .filter((row) => row.tag !== "hold");
 }
 
-// 合同到期距 today 的整月数；到期不明为 null。
+// 合同到期距 today 的整月数；today 或到期不明为 null。
 export function monthsBetween(today, expires) {
-  if (!expires) return null;
+  if (!today || !expires) return null;
   const [ty, tm, td] = today.split("-").map(Number);
   const [ey, em, ed] = expires.split("-").map(Number);
   let months = (ey - ty) * 12 + (em - tm);

@@ -21,6 +21,10 @@ describe("monthsBetween", () => {
     expect(monthsBetween(today, "2034-01-31")).toBe(-7);
     expect(monthsBetween(today, null)).toBeNull();
   });
+
+  it("缺少 today（游戏日期未知）返回 null", () => {
+    expect(monthsBetween(null, "2035-07-31")).toBeNull();
+  });
 });
 
 describe("contractAdvice", () => {
