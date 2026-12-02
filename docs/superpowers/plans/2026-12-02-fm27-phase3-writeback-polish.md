@@ -1238,7 +1238,7 @@ git commit -m "chore: 增加 fmlibre rev 一致性校验脚本"
 
 勾选全部已完成步骤；补「验收记录」「风险与备注」节完整信息。
 
-- [ ] **Step 2: 文档漂移检查**
+- [x] **Step 2: 文档漂移检查**
 
 对照 spec 逐条核对代码：写回触发/范围/保护/废弃条款、设置项、刷新分层、窗口；发现缺口列出待补任务并与用户确认。
 
@@ -1295,7 +1295,7 @@ git commit -m "docs: Phase 3 计划收尾与验收记录"
 | F7 范围（首发 11 + 替补 9 槽位，多副本一致，不碰命名列表/属性/资金/合同/战术参数） | 无缺口：写入仅 selection 对象 26 槽块（前 11 槽替换为推荐，替补与空槽按原值回写）；全仓 `write_bytes` / `open_read_write` 只出现在 `writeback.rs` |
 | F7 保护（写前快照 / 写后读回 / 一键撤销 / 仅己队 / 未知 build 禁用） | 无缺口：Applied 存 before/after 且写前校验当前值 == before；写后读回 != after 即回滚；undo 校验 club/loads 与全块 == after；`2*ours > filled` 归属过滤 + `check_request` 仅己队；`known_build` 前后端双闸 |
 | F7 废弃条款 | 待 spike（Task 6）判定；Task 7 分支保留未执行 |
-| 设置项（spec 卡④「全部阈值可设置」） | **2 项待用户确认**：①`valueMin`（身价可观，默认 1M）是卡④卖人判定阈值，设置面板无此项（Phase 2 终审 Minor 已登记，仍未决）；②「潜力股年龄上限」`prospectAge=23` 实际仅用于卡③年龄结构短板的年轻替补判定，潜力股扫描由上游 Future purpose 固定 ≤21，标签与 spec 口径（≤21）不符，`.qoder/rules/40` 亦记「默认 23」 |
+| 设置项（spec 卡④「全部阈值可设置」） | 已补齐（2026-12-02 用户确认，5f6ef2f）：①面板增加「身价下限」（`valueMin`，默认 1M；卡②卖标签与卡④卖人判定共用）；②「潜力股年龄上限」更名为「年轻替补年龄上限」并同步 `.qoder/rules/40`（口径不变：卡③年龄结构判定用；潜力股扫描按上游 Future purpose 固定 ≤21） |
 | 刷新分层（轻 5–10s / 中 60s / 重手动 + 10min + 游戏日失效 / 折叠降频） | 无缺口：轻 7s、中 60s、折叠轻量 30s；scoutCache TTL 10min 且按游戏日键失效；俱乐部或游戏日变化清空扫描结果 |
 | 窗口（无边框 / 置顶 / 折叠窄条含预警数 + 俱乐部 + 日期 / 位置记忆） | 无缺口：`decorations: false`、alwaysOnTop 默认开、折叠 64px 保留 statusbar（红警数/俱乐部/日期）、位置与高度存 localStorage |
 
