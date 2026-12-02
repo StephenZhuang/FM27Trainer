@@ -1193,6 +1193,8 @@ scripts/check-rev.sh
 - 若上游 HEAD ≠ 当前 rev：按流程升级两处 rev → `cargo update -p fmlibre-core -p fmlibre-mem` → `scripts/build-bridge.sh` 重建桥接 → `cargo build` 修任何 API 变动 → `scripts/check-rev.sh` 复验 → 提交 `chore: 升级 fmlibre rev 至 <short>`，并在验收记录中注明。
 - 若上游 HEAD = 当前 rev：演练退化为流程验证（脚本通过 + 文档记录升级/回滚步骤：改两处 rev、cargo update、重建桥接、重编译、check-rev 复验；回滚为 `git checkout` 两处文件 + 同样流程）。
 
+演练记录（2026-12-02）：上游 HEAD = `eec46c6ec9e28960879d28cad23a58fe41b1e2f0` = 锁定 rev，演练退化为流程验证，`scripts/check-rev.sh` 输出「rev 一致」。升级/回滚步骤如上，与脚本提交一并生效。
+
 - [ ] **Step 3: 提交**
 
 ```bash
@@ -1257,7 +1259,17 @@ git commit -m "docs: Phase 3 计划收尾与验收记录"
 
 ### 代码侧
 
-（待填：cargo test / vitest / build / fixture 冒烟 / 双审查结论与 commit）
+| 项 | 结果 | 证据 |
+|---|---|---|
+| Task 1 写回模块骨架 | 通过（spec + 质量双审查） | 9a9999c（质量修复后 APPROVED） |
+| Task 2 写回诊断 | 通过（双审查） | d56a711 + 8635204（保守容错修复后 APPROVED） |
+| Task 3 apply/undo/state | 通过（双审查） | 899801a + c3a77dc（快照保留/读回回滚修复后 APPROVED）；计划同步 fae89a3 |
+| Task 4 前端写回 UI | 通过（双审查） | af87dfd + 4432e53（防重入/缺位校验修复后 APPROVED）；计划同步 26c3b1d |
+| Rust 门禁 | `cargo fmt --check`、`cargo clippy --all-targets` 零警告、`cargo test` 7 passed | 2026-12-02 |
+| 前端门禁 | vitest 44 passed、Vite build 通过 | 2026-12-02 |
+| fixture 冒烟 | 四卡正常；卡①仅 ⧉ 复制（无 ✓/↺、无 .card-actions）；无控制台错误 | 2026-12-02，tauri dev 重启后浏览器 `?fixture` |
+| Task 8 设置项生效核查 | 无缺口：11 项阈值 + 排除位置均接入规则引擎/scout 参数；刷新分层与窗口行为符合 spec | 2026-12-02 |
+| Task 9 rev 演练 | 上游 HEAD == 锁定 rev `eec46c6`；`scripts/check-rev.sh` 通过（流程验证） | 2026-12-02 |
 
 ### 写回 spike（真机，用户参与）
 
