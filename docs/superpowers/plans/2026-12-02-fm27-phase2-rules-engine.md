@@ -405,9 +405,16 @@ describe("fitFor（上游 Measure::of 同公式）", () => {
     expect(fitFor(players[0], "gk", catalog)).toBeNull();
   });
 
-  it("位置评分为 1 的球员 fit 为 0", () => {
-    const midfielder = players[1];
-    expect(fitFor(midfielder, "st", catalog)).toBe(0);
+  it("无角色可评估时返回 null（上游 (None,None) => None）", () => {
+    expect(fitFor(players[1], "st", catalog)).toBeNull();
+  });
+
+  it("位置评分低于门槛的球员 fit 为 0", () => {
+    const lowRated = {
+      ...players[0],
+      positionRatings: { ...players[0].positionRatings, st: 2 },
+    };
+    expect(fitFor(lowRated, "st", catalog)).toBe(0);
   });
 });
 
