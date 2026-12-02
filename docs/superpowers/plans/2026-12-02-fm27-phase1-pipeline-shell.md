@@ -67,7 +67,7 @@ Expected: 处于 `feature/phase1-pipeline-shell`，起点为 Phase 0 最新提�
 - [ ] **Step 1: 写 `src-tauri/src/game.rs`**
 
 ```rust
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use fmlibre_core::{ArraySource, ClubIndex, ClubSummary, FmDate, Fixtures, PlayerIndex, Session};
 use fmlibre_mem::Process;
@@ -82,6 +82,9 @@ pub struct SnapshotError {
     pub message: String,
 }
 
+/// 读取失败类错误的 kind，`with_game` 以此判定丢弃会话。
+const FAILED: &str = "failed";
+
 impl SnapshotError {
     pub fn no_game(message: impl ToString) -> Self {
         Self { kind: "noGame", message: message.to_string() }
@@ -92,7 +95,7 @@ impl SnapshotError {
     }
 
     pub fn failed(message: impl ToString) -> Self {
-        Self { kind: "failed", message: message.to_string() }
+        Self { kind: FAILED, message: message.to_string() }
     }
 }
 
@@ -139,11 +142,18 @@ impl Game {
         self.loads
     }
 
-    /// 游戏是否已加载过新存档（读档 / 换档 / 开新档）。
-    fn stale(&self) -> bool {
-        match (self.loads, self.session.loads()) {
-            (Some(before), Some(now)) => before != now,
-            _ => false,
+    /// 游戏是否已加载过新存档（读档 / 换档 / 开新档）。连接时布局不放置读档计数（None）
+    /// 的版本，一旦计数变得可读就采纳它，不触发重建。
+    fn stale(&mut self) -> bool {
+        let Some(now) = self.session.loads() else {
+            return false;
+        };
+        match self.loads {
+            Some(before) => before != now,
+            None => {
+                self.loads = Some(now);
+                false
+            }
         }
     }
 }
@@ -159,16 +169,17 @@ impl AppState {
 }
 
 /// 持锁执行 `f`：无会话则连接，读档计数变化则重建；读取失败（failed）即丢弃会话，
-/// 下一轮命令自动重连或返回 noGame / noSave 等待态。
+/// 下一轮命令自动重连或返回 noGame / noSave 等待态。锁中毒时恢复内层数据继续
+/// （会话只是缓存，恢复安全）。
 pub fn with_game<T>(
     state: &Mutex<Option<Game>>,
     f: impl FnOnce(&mut Game) -> Result<T, SnapshotError>,
 ) -> Result<T, SnapshotError> {
-    let mut guard = state.lock().map_err(|_| SnapshotError::failed("会话状态锁已损坏"))?;
+    let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
     if guard.is_none() {
         *guard = Some(Game::connect()?);
     }
-    if guard.as_ref().is_some_and(Game::stale) {
+    if guard.as_mut().is_some_and(Game::stale) {
         *guard = Some(Game::connect()?);
     }
     let Some(game) = guard.as_mut() else {
@@ -177,7 +188,7 @@ pub fn with_game<T>(
     match f(game) {
         Ok(value) => Ok(value),
         Err(err) => {
-            if err.kind == "failed" {
+            if err.kind == FAILED {
                 *guard = None;
             }
             Err(err)
@@ -544,8 +555,11 @@ pub fn read_fixtures(game: &mut Game) -> Result<FixturesSnapshot, SnapshotError>
     let fixtures = match cached {
         Some(fixtures) => fixtures,
         None => {
+            // 只缓存成功结果：瞬时读取失败不拖累整个游戏日。
             let read = game.session.fixtures().ok();
-            game.fixtures = today.map(|day| (day, read.clone()));
+            if let (Some(day), Some(fixtures)) = (today, &read) {
+                game.fixtures = Some((day, Some(fixtures.clone())));
+            }
             read
         }
     };
