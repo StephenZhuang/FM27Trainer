@@ -168,10 +168,13 @@ async function scanTransfers(shortfalls) {
   renderAll();
   const thresholds = mergedThresholds(settings);
   const budget = derived.finances?.finances?.transferBudget ?? null;
-  const maxFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
-  const cacheKey = (position, purpose) => `${derived.today}|${position}|${purpose}|${maxFee ?? ""}`;
+  const futureFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
+  const firstExtra = { minAge: 24, maxAge: 29, ...(budget !== null ? { maxFee: budget } : {}) };
+  const futureExtra = futureFee !== undefined ? { maxFee: futureFee } : {};
+  const cacheKey = (position, purpose, extra) =>
+    `${derived.today}|${position}|${purpose}|${extra.maxFee ?? ""}`;
   const load = async (position, purpose, extra = {}) => {
-    const key = cacheKey(position, purpose);
+    const key = cacheKey(position, purpose, extra);
     const hit = scoutCache.get(key);
     if (hit && Date.now() - hit.at < HEAVY_TTL_MS) return hit.data;
     const result = await api.scout({ position, purpose, limit: 10, ...extra });
@@ -184,8 +187,8 @@ async function scanTransfers(shortfalls) {
     await Promise.all(
       shortfalls.map(async (row) => {
         const [first, future] = await Promise.all([
-          load(row.position, "firstTeam"),
-          load(row.position, "future", maxFee !== undefined ? { maxFee } : {}),
+          load(row.position, "firstTeam", firstExtra),
+          load(row.position, "future", futureExtra),
         ]);
         results[row.position] = { first, future };
       }),
@@ -198,9 +201,14 @@ async function scanTransfers(shortfalls) {
   renderAll();
 }
 
+let lastSnapshotKey = "";
+
 poller.on((state) => {
   lastStatus = state.status;
   derived = deriveState(state);
+  const key = derived ? `${derived.squad.club.uid}|${derived.today}` : "";
+  if (key && lastSnapshotKey && key !== lastSnapshotKey) scoutResults = {};
+  if (key) lastSnapshotKey = key;
   updateStatus();
   renderAll();
 });
