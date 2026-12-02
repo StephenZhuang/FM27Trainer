@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use fmlibre_core::{layout_for, rtti, Layout, SelectionLayout, TacticsLayout, GAME_PLUGIN};
+use fmlibre_core::{layout_for, rtti, Layout, SelectionLayout, GAME_PLUGIN};
 use fmlibre_mem::{list_modules, Module, Process};
 use serde::Serialize;
 
@@ -24,8 +24,8 @@ pub const STARTERS: usize = 11;
 pub struct Copy {
     /// 槽位块起始地址（object + selection.slots）。
     pub address: u64,
-    /// 当前使用的 tactic block 指针；同战术的多份副本按它归组。
-    pub block: u64,
+    /// 当前使用的 tactic block 指针；读取失败或未知为 None（写回不选中未知分组）。
+    pub block: Option<u64>,
     /// 26 槽 person ids。
     pub slots: [u32; SLOTS],
 }
@@ -136,7 +136,9 @@ pub fn state_info(state: &State) -> StateInfo {
     }
 }
 
-/// FM27 布局；内置布局无 selection overrides，与 Session 内部所用一致。
+/// FM27 内置布局无 selection 覆盖，但 build profile 可覆盖 `[layout.tactics]`
+/// （如 macOS 最新 build 0x1008/0x1020 对应内置 0x1000/0x1018，差值均为 0x18）；
+/// 本模块只用该差值定位 list 后的在用索引字节。
 fn layout_27() -> Result<Layout, SnapshotError> {
     layout_for(27).ok_or_else(|| SnapshotError::rejected("缺少 FM27 布局"))
 }
@@ -197,68 +199,70 @@ fn selection_objects(
         .collect())
 }
 
+/// 从 list 头（begin, end, capacity）取出块列表区间；不健全返回 None。
+fn block_range(header: &[u8; 24]) -> Option<(u64, u64)> {
+    let word = |i: usize| u64::from_le_bytes(header[i * 8..i * 8 + 8].try_into().expect("8 bytes"));
+    let (begin, end) = (word(0), word(1));
+    if begin == 0 || end <= begin || (end - begin) % 8 != 0 || end - begin > 24 * 8 {
+        return None;
+    }
+    Some((begin, end))
+}
+
+/// 在用 tactic block：list 头/块列表/索引字节任一读不出，或索引越界，都视为未知（None）。
+fn read_block(
+    process: &Process,
+    selection: &SelectionLayout,
+    object: u64,
+    index_at: u64,
+) -> Option<u64> {
+    let header: [u8; 24] = process
+        .read_bytes(object + selection.list, 24)
+        .ok()?
+        .try_into()
+        .ok()?;
+    let (begin, end) = block_range(&header)?;
+    let bytes = process.read_bytes(begin, (end - begin) as usize).ok()?;
+    let blocks: Vec<u64> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|chunk| u64::from_le_bytes(*chunk))
+        .collect();
+    let index = process.read_bytes(object + index_at, 1).ok()?;
+    blocks.get(usize::from(index[0])).copied()
+}
+
 /// 读一份副本的 26 槽与在用 tactic block；非己队副本（多数槽不是己队球员）或
-/// 已失效对象（槽块读不出）返回 None。list/block 读不出时 block 记 0，仅影响分组。
+/// 已失效对象（槽块读不出）返回 None；block 未知时为 None（写回不会选中）。
 fn read_copy(
     process: &Process,
     selection: &SelectionLayout,
-    tactics: &TacticsLayout,
+    index_gap: u64,
     object: u64,
     people: &HashMap<u32, u32>,
-) -> Result<Option<Copy>, SnapshotError> {
-    let index_at = selection
-        .list
-        .saturating_add(tactics.current.saturating_sub(tactics.tactics));
-    let block = match process.read_bytes(object + selection.list, 24) {
-        Ok(header) => {
-            let word = |i: usize| {
-                u64::from_le_bytes(header[i * 8..i * 8 + 8].try_into().expect("8 bytes"))
-            };
-            let (begin, end) = (word(0), word(1));
-            if begin == 0 || end <= begin || (end - begin) % 8 != 0 || end - begin > 24 * 8 {
-                0
-            } else {
-                match process.read_bytes(begin, (end - begin) as usize) {
-                    Ok(bytes) => {
-                        let blocks: Vec<u64> = bytes
-                            .as_chunks::<8>()
-                            .0
-                            .iter()
-                            .map(|chunk| u64::from_le_bytes(*chunk))
-                            .collect();
-                        let index = process
-                            .read_bytes(object + index_at, 1)
-                            .map(|bytes| bytes[0])
-                            .unwrap_or(0);
-                        blocks
-                            .get(usize::from(index))
-                            .or(blocks.first())
-                            .copied()
-                            .unwrap_or(0)
-                    }
-                    Err(_) => 0,
-                }
-            }
-        }
-        Err(_) => 0,
-    };
-    let Ok(raw) = process.read_bytes(object + selection.slots, SLOTS * 4) else {
-        return Ok(None);
-    };
-    let slots = slots_of(raw.as_slice().try_into().expect("104 bytes"));
+) -> Option<Copy> {
+    let index_at = selection.list.saturating_add(index_gap);
+    let block = read_block(process, selection, object, index_at);
+    let raw: [u8; SLOTS * 4] = process
+        .read_bytes(object + selection.slots, SLOTS * 4)
+        .ok()?
+        .try_into()
+        .ok()?;
+    let slots = slots_of(&raw);
     let filled = slots.iter().filter(|&&slot| slot != EMPTY).count();
     let ours = slots
         .iter()
         .filter(|slot| people.contains_key(slot))
         .count();
     if filled == 0 || 2 * ours <= filled {
-        return Ok(None);
+        return None;
     }
-    Ok(Some(Copy {
+    Some(Copy {
         address: object + selection.slots,
         block,
         slots,
-    }))
+    })
 }
 
 #[derive(Debug, Serialize)]
@@ -275,15 +279,27 @@ pub struct ProbeGroup {
 #[serde(rename_all = "camelCase")]
 pub struct ProbeReport {
     pub known_build: bool,
-    pub can_write: bool,
+    /// 仅表示可取得读写句柄，不保证系统允许写入。
+    pub can_open_writable: bool,
     pub club: String,
     pub game_date: Option<String>,
     pub loads: Option<u64>,
+    /// selection 对象总数。
+    pub objects: usize,
+    /// 属己队的副本数（通过归属过滤）。
+    pub copies: usize,
     pub groups: Vec<ProbeGroup>,
 }
 
-/// 副本分组：键为（在用 tactic block，前 11 槽 person ids）。
-type Groups = HashMap<(u64, [u32; STARTERS]), Vec<Copy>>;
+/// 副本分组：键为（在用 tactic block，前 11 槽 person ids）；未知 block 归 None 键。
+type Groups = HashMap<(Option<u64>, [u32; STARTERS]), Vec<Copy>>;
+
+/// 副本扫描结果：分组（未知 block 归 None 键，只展示不写回）与计数。
+struct Scan {
+    groups: Groups,
+    objects: usize,
+    copies: usize,
+}
 
 /// 全部己队副本按（在用 tactic block，前 11 槽 person ids）分组；同战术的多份副本归一组。
 fn scan_groups(
@@ -291,43 +307,64 @@ fn scan_groups(
     plugin: &Module,
     layout: &Layout,
     people: &HashMap<u32, u32>,
-) -> Result<Groups, SnapshotError> {
+) -> Result<Scan, SnapshotError> {
     let (Some(selection), Some(tactics)) = (&layout.selection, &layout.tactics) else {
         return Err(SnapshotError::rejected("布局未放置 selection/tactics"));
     };
+    // 索引字节位于 list 头后 0x18（内置与 macOS build 覆盖 0x1000/0x1018 与 0x1008/0x1020
+    // 的差值一致）；上游若变更该差值即拒绝识别。
+    let gap = tactics
+        .current
+        .checked_sub(tactics.tactics)
+        .filter(|gap| *gap == 0x18)
+        .ok_or_else(|| SnapshotError::rejected("战术布局索引差值非预期，写回识别已取消"))?;
+    let objects = selection_objects(process, plugin, layout)?;
+    let total = objects.len();
+    let mut copies = 0;
     let mut groups: Groups = HashMap::new();
-    for object in selection_objects(process, plugin, layout)? {
-        if let Some(copy) = read_copy(process, selection, tactics, object, people)? {
+    for object in objects {
+        if let Some(copy) = read_copy(process, selection, gap, object, people) {
+            copies += 1;
             let eleven: [u32; STARTERS] = copy.slots[..STARTERS].try_into().expect("11 slots");
             groups.entry((copy.block, eleven)).or_default().push(copy);
         }
     }
-    Ok(groups)
+    Ok(Scan {
+        groups,
+        objects: total,
+        copies,
+    })
 }
 
 /// 诊断：列出己队全部 selection 副本及其分组（不写内存）。
 pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
     let layout = layout_27()?;
     let process = Process::open_read(game.pid).map_err(SnapshotError::failed)?;
-    let can_write = Process::open_read_write(game.pid).is_ok();
+    let can_open_writable = Process::open_read_write(game.pid).is_ok();
     let plugin = game_plugin(&process)?;
     let people = people_uids(&process, game, &layout)?;
     let names: HashMap<u32, &str> = game
         .players
         .iter()
+        .filter(|player| player.club_uid == Some(game.club.uid))
         .map(|player| (player.uid, player.name.as_str()))
         .collect();
     let label = |person: &u32| {
+        if *person == EMPTY {
+            return "（空）".to_owned();
+        }
         people
             .get(person)
             .and_then(|uid| names.get(uid))
             .map_or_else(|| format!("person:{person}"), |name| (*name).to_owned())
     };
 
-    let mut groups: Vec<ProbeGroup> = scan_groups(&process, &plugin, &layout, &people)?
+    let scan = scan_groups(&process, &plugin, &layout, &people)?;
+    let mut groups: Vec<ProbeGroup> = scan
+        .groups
         .into_iter()
         .map(|((block, _), copies)| ProbeGroup {
-            block: format!("{block:#x}"),
+            block: block.map_or_else(|| "unknown".to_owned(), |block| format!("{block:#x}")),
             copies: copies.len(),
             eleven: copies[0].slots[..STARTERS].iter().map(label).collect(),
             subs: copies[0].slots[STARTERS..STARTERS + 9]
@@ -344,10 +381,12 @@ pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
     groups.sort_by_key(|group| std::cmp::Reverse(group.copies));
     Ok(ProbeReport {
         known_build: game.session.known_build(),
-        can_write,
+        can_open_writable,
         club: format!("{} ({})", game.club.name, game.club.uid),
         game_date: crate::snapshot::fmt_date(game.session.game_date()),
         loads: game.loads(),
+        objects: scan.objects,
+        copies: scan.copies,
         groups,
     })
 }
@@ -359,9 +398,29 @@ mod tests {
     fn copy(address: u64, block: u64) -> Copy {
         Copy {
             address,
-            block,
+            block: Some(block),
             slots: [EMPTY; SLOTS],
         }
+    }
+
+    #[test]
+    fn block_range_reads_a_whole_list() {
+        let header = |begin: u64, end: u64| {
+            let mut bytes = [0u8; 24];
+            bytes[..8].copy_from_slice(&begin.to_le_bytes());
+            bytes[8..16].copy_from_slice(&end.to_le_bytes());
+            bytes
+        };
+        assert_eq!(block_range(&header(0x5000, 0x5018)), Some((0x5000, 0x5018)));
+        // begin 为 0（未初始化）
+        assert_eq!(block_range(&header(0, 0x5018)), None);
+        // end 不大于 begin
+        assert_eq!(block_range(&header(0x5000, 0x5000)), None);
+        assert_eq!(block_range(&header(0x5018, 0x5000)), None);
+        // 未按 8 字节对齐
+        assert_eq!(block_range(&header(0x5000, 0x500c)), None);
+        // 超长（超过 24 个块）
+        assert_eq!(block_range(&header(0x5000, 0x5000 + 200)), None);
     }
 
     #[test]
@@ -372,7 +431,7 @@ mod tests {
         ];
         let target = pick_target(groups).expect("a target");
         assert_eq!(target.len(), 2);
-        assert!(target.iter().all(|copy| copy.block == 2));
+        assert!(target.iter().all(|copy| copy.block == Some(2)));
         let mut addresses: Vec<u64> = target.iter().map(|copy| copy.address).collect();
         addresses.sort();
         assert_eq!(addresses, vec![0x2000, 0x3000]);

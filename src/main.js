@@ -279,11 +279,17 @@ document.querySelector("#bridge-setup").addEventListener("click", async (event) 
   }
 });
 
-document.querySelector("#writeback-probe").addEventListener("click", async () => {
+document.querySelector("#writeback-probe").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
   const output = document.querySelector("#writeback-probe-output");
+  button.disabled = true;
   output.textContent = "扫描中…";
-  const result = await api.writebackProbe();
-  output.textContent = result.ok ? JSON.stringify(result.data, null, 2) : result.message;
+  try {
+    const result = await api.writebackProbe();
+    output.textContent = result.ok ? JSON.stringify(result.data, null, 2) : result.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 async function ensureCatalog() {
