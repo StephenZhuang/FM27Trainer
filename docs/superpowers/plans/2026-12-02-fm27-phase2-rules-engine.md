@@ -1204,6 +1204,22 @@ git commit -m "feat: add starting XI selection and rotation rules (card 1)"
 
 - [ ] **Step 1: `src-tauri/src/game.rs` 改造**
 
+`SnapshotError` 增加 `rejected` 构造（请求 / 游戏状态类错误，保留会话不重建），并把 kind 注释更新为四种：
+
+```rust
+/// 结构化错误：前端据 kind 进入等待态（"noGame" 游戏未运行 / "noSave" 未读档或不支持 /
+/// "failed" 读取失败（丢弃会话）/ "rejected" 请求或游戏状态不满足（保留会话））。
+```
+
+```rust
+    pub fn rejected(message: impl ToString) -> Self {
+        Self {
+            kind: "rejected",
+            message: message.to_string(),
+        }
+    }
+```
+
 `use` 增补 `ClubIndex` 已存在；`Game` 增加两个字段：
 
 ```rust
@@ -1250,7 +1266,7 @@ pub struct Game {
 顶部 `use` 增补：
 
 ```rust
-use fmlibre_core::{ScoutRequest, Scouted};
+use fmlibre_core::{ScoutError, ScoutRequest, Scouted};
 ```
 
 追加：
@@ -1268,7 +1284,12 @@ fn read_scout(game: &mut Game, request: &ScoutRequest) -> Result<Scouted, Snapsh
     };
     game.session
         .scout(request, &buyer, &game.players, &game.clubs, &game.human_clubs)
-        .map_err(|err| SnapshotError::failed(err.to_string()))
+        .map_err(|err| match err {
+            // Memory 类错误说明会话可能已失效，丢会话下次重建；其余（无战术 / 请求校验）
+            // 是逻辑错误，重建也无效，保留会话。
+            ScoutError::Memory(_) => SnapshotError::failed(err.to_string()),
+            _ => SnapshotError::rejected(err.to_string()),
+        })
 }
 
 #[tauri::command]
@@ -1318,9 +1339,34 @@ describe("findShortfalls", () => {
     expect(st.reasons).toContain("count"); // 仅 1 人可打 ST
   });
 
-  it("无缺口位置不出现", () => {
+  it("0 人可打位置仍报数量缺口（best 为空）", () => {
+    const noDc = squad.filter((player) => player.uid !== 103);
+    const rows = findShortfalls({ squad: noDc, thresholds: t });
+    const dc = rows.find((row) => row.position === "dc");
+    expect(dc.reasons).toEqual(["count"]);
+    expect(dc.best).toBeNull();
+    expect(dc.count).toBe(0);
+  });
+
+  it("年龄结构（最佳者 ≥ sellAge 且无年轻高潜替补）→ 年龄缺口", () => {
     const shortfalls = findShortfalls({ squad, thresholds: t });
-    expect(shortfalls.some((row) => row.position === "gk")).toBe(false);
+    const dc = shortfalls.find((row) => row.position === "dc");
+    // dc 仅 103（33 岁，后腰组无年轻人）→ 同时命中 count 与 age；quality 视基准而定，不锁全量。
+    expect(dc.reasons).toEqual(expect.arrayContaining(["count", "age"]));
+    expect(dc.best.age).toBe(33);
+  });
+
+  it("最佳 fit 低于阵容基准 → 质量缺口", () => {
+    // 合成：st 最佳拉高到 100、mc 最佳 80、dc 最佳压到 0 → 中位 80，dc 缺口 80 > qualityGap。
+    const weak = squad.map((player) => {
+      if (player.uid === 101) return { ...player, fit: { ...player.fit, st: 100 } };
+      if (player.uid === 102) return { ...player, fit: { ...player.fit, mc: 80 } };
+      if (player.uid === 103) return { ...player, fit: { ...player.fit, dc: 0 } };
+      return player;
+    });
+    const rows = findShortfalls({ squad: weak, thresholds: t });
+    const dc = rows.find((row) => row.position === "dc");
+    expect(dc.reasons).toContain("quality");
   });
 });
 ```
@@ -1331,8 +1377,9 @@ describe("findShortfalls", () => {
 import { DEFAULTS } from "./thresholds.js";
 import { positionDepth } from "./primitives.js";
 
-// 短板三类：count 数量（可打人数 < depthCount）/ quality 质量（最佳 fit 低于阵容基准 qualityGap）/
-// age 年龄结构（最佳者 ≥ sellAge 且无年轻高潜替补）。
+// 短板三类：count 数量（可打人数 < depthCount，含 0 人位置）/ quality 质量（最佳 fit 低于阵容基准
+// qualityGap；基准 = 各位置最佳 fit 排序后的上中位）/ age 年龄结构（最佳者 ≥ sellAge 且无年轻高潜
+// 替补：age ≤ prospectAge 且 PA−CA ≥ wonderGap）。
 export function findShortfalls({ squad, thresholds = DEFAULTS } = {}) {
   const positions = squad[0]?.fit ? Object.keys(squad[0].fit) : [];
   const benchmarks = positions
@@ -1357,7 +1404,7 @@ export function findShortfalls({ squad, thresholds = DEFAULTS } = {}) {
       );
       if (best.age !== null && best.age >= thresholds.sellAge && !youngBackup) reasons.push("age");
     }
-    if (reasons.length > 0 && depth.length > 0) {
+    if (reasons.length > 0) {
       shortfalls.push({
         position,
         reasons,
@@ -2340,3 +2387,4 @@ git commit -m "docs: record Phase 2 acceptance"
 - **UI 验收：** 与 Phase 1 相同，AI 不得代填 Windows 与用户手测结论。
 - **卡④ 口径待用户确认（Task 10 验收时）：** ①高潜边缘球员（同时命中「合同≤6 月+边缘→放」与「合同≤12 月+年轻高潜→续」）当前按 放→卖→续 顺序判为「放」；②合同状态「新星」码 10/11/13 不参与 key/fringe 分组，只按数值口径（年龄≤21 且 PA−CA≥10）判年轻高潜。如需调整须先改 spec 并获用户确认。
 - **卡② 口径待用户确认（Task 10 验收时）：** 「位置饱和」取组内 ≥3 人且排名 ≥3（rank≥2）；「卖」标签年龄线为 sellAge−2（默认 28），与卡④卖出线（sellAge，默认 30）不同；spec 未定义卡②卖口径。如需调整须先改 spec 并获用户确认。
+- **ClubIndex 常驻内存：** Task 7 起 Game 常驻俱乐部索引（数十 MB 量级，估算值）。Task 10 真机验收时观察应用内存占用；若超预期再评估按需加载。
