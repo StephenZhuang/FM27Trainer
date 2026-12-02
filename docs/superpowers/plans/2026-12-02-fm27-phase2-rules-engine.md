@@ -2488,10 +2488,10 @@ git commit -m "docs: record Phase 2 acceptance"
 - **UI 验收：** 与 Phase 1 相同，AI 不得代填 Windows 与用户手测结论。
 - **卡④ 口径已确认（2026-12-02 用户确认按现状）：** ①高潜边缘球员（同时命中「合同≤6 月+边缘→放」与「合同≤12 月+年轻高潜→续」）按 放→卖→续 顺序判为「放」；②合同状态「新星」码 10/11/13 不参与 key/fringe 分组，只按数值口径（年龄≤21 且 PA−CA≥10）判年轻高潜。
 - **卡② 口径已确认（2026-12-02 用户确认按现状）：** 「位置饱和」取组内 ≥3 人且排名 ≥3（rank≥2）；「卖」标签年龄线为 sellAge−2（默认 28），与卡④卖出线（sellAge，默认 30）不同。
-- **卡③ 与 spec 偏差待用户确认（终审发现，2026-12-02）：**
+- **卡③ 口径已确认（2026-12-02 用户确认改 spec）：**
   ①即战力「24–29 岁、预算内」已按 spec 补实现（firstTeam 请求传 minAge:24/maxAge:29/maxFee:全额转会预算，8899981）；
-  ②潜力股 spec 为「≤23 岁」，上游 Future purpose 硬顶 `PROSPECT_AGE=21`（scouting.rs:1332、1381），传 maxAge:23 实际仍被收窄到 21——需用户确认改 spec 为 ≤21 或接受 21 上限；
-  ③潜力股「职业素养优先」：scout 输出的 PlayerSummary 不含职业素养（属性被 serde skip），前端无数据可排序——需用户确认改 spec 为「潜力优先」（上游 Future 排序 = 0.35 fit + 0.35 potential + 0.3 probability）或另行实现；
+  ②潜力股年龄上限由 ≤23 改为 ≤21（对齐上游 Future purpose 的 `PROSPECT_AGE=21` 硬顶），spec 已更新；
+  ③潜力股排序由「职业素养优先」改为「潜力优先」（scout 输出不含职业素养数据；上游 Future 排序 = 0.35 fit + 0.35 potential + 0.3 probability），spec 已更新；
   ④即战力「CA 达现有水准粗筛」：上游 FirstTeam 以 fit > 队内最佳 fit 粗筛（比 CA 更贴近适配目标），与 spec 字面不同但效果近似，登记不阻塞。
 - **设置面板阈值覆盖待确认（终审 Minor）：** 面板 11 项覆盖卡④全部阈值（spec「全部阈值可设置」所在节），但未覆盖 valueMin/minRating/naturalRating/depthCount/qualityGap/congest* 等卡①②口径——是否扩展待用户确认。
 - **换日/换档扫描结果：** 已修复（8899981）——游戏日或俱乐部变化时清空界面上的旧扫描结果；scoutCache 按 today 键自然失效。 ①数值输入清空后 change 会写入 0（计划明文行为），越界值不按 min/max 夹取；②卡①轮换滑块与设置面板「轮换档」两个入口不同步——面板仅在启动时渲染一次，滑块改动不会反映到面板输入框（reload 后同步）；③renderSettings 回调与 handlers.onSettingsChange 逻辑重复（计划明文）。
