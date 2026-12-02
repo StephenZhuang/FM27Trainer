@@ -1,7 +1,10 @@
 # FM27Trainer 设计文档（Mac 自用修改器）
 
+> **已废弃（2026-12-02）**：修改器路线终止——FM27 已内置修改器，且需求已转为双端（Windows + macOS）AI 助教。
+> 由 [2026-12-02-fm27-ai-analyst-design.md](2026-12-02-fm27-ai-analyst-design.md) 取代。本文仅作历史存档。
+
 - 日期：2026-11-10
-- 状态：修订待审（rev3：面板改为原生 SwiftUI App）
+- 状态：已废弃（rev3：面板改为原生 SwiftUI App）
 - 目标游戏：Football Manager 27（Steam Mac 版，arm64，Unity IL2CPP）
 - 用途：自用，单机生涯模式
 
