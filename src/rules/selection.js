@@ -95,3 +95,11 @@ export function lineupText(result, squad) {
     })
     .join("\n");
 }
+
+// 写回请求：推荐首发 uid 与当前阵容 uid（按槽序；null 表示该边缺位，由调用方拦截）。
+export function writebackRequest(result, slots) {
+  return {
+    starterUids: result.assignments.map((row) => row.starter?.uid ?? null),
+    expectedUids: slots.map((slot) => slot.player ?? null),
+  };
+}

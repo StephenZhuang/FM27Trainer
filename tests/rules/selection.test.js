@@ -3,7 +3,7 @@ import catalog from "../fixtures/catalog.json" with { type: "json" };
 import players from "../fixtures/players.json" with { type: "json" };
 import { calculateFits } from "../../src/rules/primitives.js";
 import { mergedThresholds } from "../../src/rules/thresholds.js";
-import { pickXI, lineupText } from "../../src/rules/selection.js";
+import { pickXI, lineupText, writebackRequest } from "../../src/rules/selection.js";
 
 const squad = calculateFits(players, catalog);
 const t = mergedThresholds();
@@ -112,5 +112,21 @@ describe("pickXI", () => {
     const text = lineupText(result, squad);
     expect(text.split("\n").length).toBe(4);
     expect(text).toContain("前锋甲");
+  });
+});
+
+describe("writebackRequest", () => {
+  it("按槽序给出推荐首发与当前阵容 uid", () => {
+    const result = { assignments: [{ starter: { uid: 1 } }, { starter: { uid: 2 } }] };
+    const slots = [{ player: 11 }, { player: null }];
+    expect(writebackRequest(result, slots)).toEqual({
+      starterUids: [1, 2],
+      expectedUids: [11, null],
+    });
+  });
+
+  it("缺位槽输出 null", () => {
+    const result = { assignments: [{ starter: null }] };
+    expect(writebackRequest(result, [{ player: 11 }]).starterUids).toEqual([null]);
   });
 });

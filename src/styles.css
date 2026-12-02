@@ -165,6 +165,9 @@ body.collapsed .statusbar {
 .card .chip.active { background: #2b6cb0; border-color: #2b6cb0; }
 .card { position: relative; }
 .card .copy { position: absolute; right: 8px; bottom: 8px; background: none; border: none; color: #888; cursor: pointer; }
+.card .card-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.card .card-actions button { background: none; border: none; color: #888; cursor: pointer; }
+.card .card-actions button:disabled { color: #444; cursor: default; }
 .card tr.player { cursor: pointer; }
 .card tr.detail td { color: #999; font-size: 11px; padding: 2px 4px 6px; }
 .card tr.detail div { margin-bottom: 2px; }

@@ -75,6 +75,14 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     const backups = row.backups.map((player) => player.name).join("、") || "—";
     return `<tr><td>${position}</td><td>${starter}</td><td class="dim">${backups}</td><td>${lock}</td></tr>`;
   });
+  const canApply = state.writebackEnabled && result.assignments.every((row) => row.starter);
+  const actions = state.writebackEnabled
+    ? `<div class="card-actions">
+       <button id="copy-lineup" title="复制对照卡">⧉</button>
+       <button id="apply-game" title="应用到游戏" ${canApply ? "" : "disabled"}>✓</button>
+       ${state.writebackCanUndo ? `<button id="undo-game" title="撤销写回">↺</button>` : ""}
+     </div>`
+    : `<button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>`;
   body.innerHTML = `
     <div class="rotation">
       <input type="range" id="rotation" min="0" max="100" step="5" value="${rotation}">
@@ -82,7 +90,8 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     </div>
     ${result.congested ? `<p class="warn">赛程密集</p>` : ""}
     <table>${rows.join("")}</table>
-    <button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>
+    ${actions}
+    ${state.writebackMessage ? `<p class="dim" id="writeback-note">${state.writebackMessage}</p>` : ""}
   `;
   const slider = body.querySelector("#rotation");
   slider.addEventListener("pointerdown", () => {
@@ -105,6 +114,8 @@ function renderSelection(root, state, thresholds, settings, handlers) {
   body.querySelector("#copy-lineup").addEventListener("click", () => {
     navigator.clipboard.writeText(lineupText(result, state.fits)).catch(() => {});
   });
+  body.querySelector("#apply-game")?.addEventListener("click", () => handlers.onApplyToGame?.(result, tactics[0].slots));
+  body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUndoWriteback?.());
   body.querySelectorAll(".mini-lock").forEach((button) => {
     button.addEventListener("click", () => {
       const uid = Number(button.dataset.uid);

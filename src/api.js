@@ -24,4 +24,7 @@ export const api = {
   bridgeStatus: () => call("bridge_status"),
   bridgeSetup: () => call("bridge_setup_now"),
   writebackProbe: () => call("writeback_probe"),
+  writebackApply: (starterUids, expectedUids) => call("writeback_apply", { starterUids, expectedUids }),
+  writebackUndo: () => call("writeback_undo"),
+  writebackState: () => call("writeback_state"),
 };

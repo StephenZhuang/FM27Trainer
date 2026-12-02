@@ -6,6 +6,7 @@ import { availability, calculateFits } from "./rules/primitives.js";
 import { mergedThresholds } from "./rules/thresholds.js";
 import { renderCards } from "./cards.js";
 import { loadSettings, saveSettings, renderSettingsPanel } from "./settings.js";
+import { writebackRequest } from "./rules/selection.js";
 
 const app = document.querySelector("#app");
 app.innerHTML = `
@@ -72,6 +73,42 @@ let lastStatus = "waiting";
 let scoutResults = {};
 let scanError = "";
 let scanning = false;
+let writeback = { canUndo: false, message: "" };
+
+// 撤销可用性以后端快照为准（重复应用无变化时快照仍保留）。
+async function syncWritebackState() {
+  const state = await api.writebackState();
+  if (state.ok) writeback.canUndo = state.data.canUndo;
+}
+
+async function onApplyToGame(result, slots) {
+  const request = writebackRequest(result, slots);
+  if (request.starterUids.some((uid) => uid === null) || request.expectedUids.some((uid) => uid === null)) {
+    writeback.message = "首发不完整，无法写回";
+    renderAll();
+    return;
+  }
+  const response = await api.writebackApply(request.starterUids, request.expectedUids);
+  if (!response.ok) {
+    writeback.message = response.message || "写回失败";
+    renderAll();
+    return;
+  }
+  await syncWritebackState();
+  writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
+  renderAll();
+  void poller.refreshMid();
+  void poller.refreshLight();
+}
+
+async function onUndoWriteback() {
+  const response = await api.writebackUndo();
+  await syncWritebackState();
+  writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
+  renderAll();
+  void poller.refreshMid();
+  void poller.refreshLight();
+}
 
 const handlers = {
   onSettingsChange() {
@@ -79,11 +116,21 @@ const handlers = {
     renderAll();
   },
   onScan: scanTransfers,
+  onApplyToGame,
+  onUndoWriteback,
 };
 
 function renderAll() {
   if (!derived) return;
-  renderCards(cardsRoot, { ...derived, scoutResults, scanError, scanning }, settings, handlers);
+  renderCards(cardsRoot, {
+    ...derived,
+    scoutResults,
+    scanError,
+    scanning,
+    writebackEnabled: Boolean(window.__TAURI__?.core?.invoke) && Boolean(derived.squad.knownBuild),
+    writebackCanUndo: writeback.canUndo,
+    writebackMessage: writeback.message,
+  }, settings, handlers);
   updateStatus();
 }
 
@@ -334,5 +381,6 @@ async function boot() {
   await ensureCatalog();
   renderSettings();
   poller.start();
+  void syncWritebackState().then(renderAll);
 }
 boot().catch((error) => console.error(error));
