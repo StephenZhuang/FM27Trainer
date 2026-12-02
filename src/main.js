@@ -260,8 +260,9 @@ async function scanTransfers(shortfalls) {
   const futureFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
   const firstExtra = { minAge: 24, maxAge: 29, ...(budget !== null ? { maxFee: budget } : {}) };
   const futureExtra = futureFee !== undefined ? { maxFee: futureFee } : {};
+  // 键含俱乐部归属：同日读入不同存档时不得复用他队扫描结果。
   const cacheKey = (position, purpose, extra) =>
-    `${derived.today}|${position}|${purpose}|${extra.maxFee ?? ""}`;
+    `${derived.squad.club.uid}|${derived.today}|${position}|${purpose}|${extra.maxFee ?? ""}`;
   const load = async (position, purpose, extra = {}) => {
     const key = cacheKey(position, purpose, extra);
     const hit = scoutCache.get(key);
