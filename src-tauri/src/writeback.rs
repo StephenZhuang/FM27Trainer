@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use fmlibre_core::{layout_for, rtti, Layout, SelectionLayout, GAME_PLUGIN};
+use fmlibre_core::{rtti, Layout, SelectionLayout, GAME_PLUGIN};
 use fmlibre_mem::{list_modules, Module, Process};
 use serde::Serialize;
 
@@ -134,13 +134,6 @@ pub fn state_info(state: &State) -> StateInfo {
             .unwrap_or_else(PoisonError::into_inner)
             .is_some(),
     }
-}
-
-/// FM27 内置布局无 selection 覆盖，但 build profile 可覆盖 `[layout.tactics]`
-/// （如 macOS 最新 build 0x1008/0x1020 对应内置 0x1000/0x1018，差值均为 0x18）；
-/// 本模块只用该差值定位 list 后的在用索引字节。
-fn layout_27() -> Result<Layout, SnapshotError> {
-    layout_for(27).ok_or_else(|| SnapshotError::rejected("缺少 FM27 布局"))
 }
 
 fn game_plugin(process: &Process) -> Result<Module, SnapshotError> {
@@ -311,8 +304,8 @@ fn scan_groups(
     let (Some(selection), Some(tactics)) = (&layout.selection, &layout.tactics) else {
         return Err(SnapshotError::rejected("布局未放置 selection/tactics"));
     };
-    // 索引字节位于 list 头后 0x18（内置与 macOS build 覆盖 0x1000/0x1018 与 0x1008/0x1020
-    // 的差值一致）；上游若变更该差值即拒绝识别。
+    // 索引字节位于 list 头后 0x18（内置 0x1000/0x1018 与 macOS build 覆盖 0x1008/0x1020
+    // 的差值一致）；取会话布局（profile 解析后），上游若变更该差值即拒绝识别。
     let gap = tactics
         .current
         .checked_sub(tactics.tactics)
@@ -338,11 +331,12 @@ fn scan_groups(
 
 /// 诊断：列出己队全部 selection 副本及其分组（不写内存）。
 pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
-    let layout = layout_27()?;
+    // 与只读路径同源：build profile 解析后的会话布局（selection 无覆盖、tactics 可覆盖）。
+    let layout = &game.session.layout;
     let process = Process::open_read(game.pid).map_err(SnapshotError::failed)?;
     let can_open_writable = Process::open_read_write(game.pid).is_ok();
     let plugin = game_plugin(&process)?;
-    let people = people_uids(&process, game, &layout)?;
+    let people = people_uids(&process, game, layout)?;
     let names: HashMap<u32, &str> = game
         .players
         .iter()
@@ -359,7 +353,7 @@ pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
             .map_or_else(|| format!("person:{person}"), |name| (*name).to_owned())
     };
 
-    let scan = scan_groups(&process, &plugin, &layout, &people)?;
+    let scan = scan_groups(&process, &plugin, layout, &people)?;
     let mut groups: Vec<ProbeGroup> = scan
         .groups
         .into_iter()
@@ -422,10 +416,12 @@ pub fn apply(
     if !game.session.known_build() {
         return Err(SnapshotError::rejected("未验证的游戏版本，写回已禁用"));
     }
-    let layout = layout_27()?;
-    let process = Process::open_read_write(game.pid).map_err(SnapshotError::failed)?;
+    // 与只读路径同源：build profile 解析后的会话布局。
+    let layout = &game.session.layout;
+    // 句柄打开失败不代表只读会话失效：按 rejected 保留会话，避免四卡被迫重连。
+    let process = Process::open_read_write(game.pid).map_err(SnapshotError::rejected)?;
     let plugin = game_plugin(&process)?;
-    let people = people_uids(&process, game, &layout)?;
+    let people = people_uids(&process, game, layout)?;
     let mut by_uid: HashMap<u32, u32> = HashMap::new();
     for (person, uid) in &people {
         by_uid.insert(*uid, *person);
@@ -433,7 +429,7 @@ pub fn apply(
     check_request(&starter_uids, &expected_uids, &by_uid).map_err(SnapshotError::rejected)?;
     let starters: [u32; STARTERS] = std::array::from_fn(|i| by_uid[&starter_uids[i]]);
 
-    let scan = scan_groups(&process, &plugin, &layout, &people)?;
+    let scan = scan_groups(&process, &plugin, layout, &people)?;
     let mut matches: Vec<(u64, Vec<Copy>)> = Vec::new();
     for ((block, eleven), copies) in scan.groups {
         let uids: Vec<u32> = eleven
@@ -524,7 +520,8 @@ pub fn undo(game: &mut Game, state: &State) -> Result<UndoOutcome, SnapshotError
         *state.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
         return Err(SnapshotError::rejected("游戏已读档或换队，撤销不可用"));
     }
-    let process = Process::open_read_write(game.pid).map_err(SnapshotError::failed)?;
+    // 句柄打开失败不代表只读会话失效：按 rejected 保留会话。
+    let process = Process::open_read_write(game.pid).map_err(SnapshotError::rejected)?;
     for block in &applied.patches {
         let now = process
             .read_bytes(block.address, block.after.len())
