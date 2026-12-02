@@ -4,7 +4,7 @@ const DEFAULT = { x: null, y: null, height: 720, alwaysOnTop: true };
 
 export class Shell {
   constructor() {
-    this.win = window.__TAURI__.window.getCurrentWindow();
+    this.win = window.__TAURI__?.window?.getCurrentWindow() ?? null;
     let saved = {};
     try {
       saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") ?? {};
@@ -23,6 +23,7 @@ export class Shell {
   }
 
   async init({ onCollapse }) {
+    if (!this.win) return this.stored.alwaysOnTop;
     this.onCollapse = onCollapse;
     const scale = await this.win.scaleFactor();
     const size = await this.win.innerSize();
@@ -41,6 +42,7 @@ export class Shell {
   }
 
   async toggleCollapsed() {
+    if (!this.win) return this.collapsed;
     if (this.busy) return this.collapsed;
     this.busy = true;
     try {
@@ -65,6 +67,7 @@ export class Shell {
   }
 
   async toggleAlwaysOnTop() {
+    if (!this.win) return this.stored.alwaysOnTop;
     this.stored.alwaysOnTop = !this.stored.alwaysOnTop;
     await this.win.setAlwaysOnTop(this.stored.alwaysOnTop);
     this.persistSoon();
@@ -72,7 +75,7 @@ export class Shell {
   }
 
   close() {
-    void this.win.close();
+    void this.win?.close();
   }
 
   persistSoon() {
