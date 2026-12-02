@@ -9,6 +9,10 @@ pub fn run() {
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
             snapshot::snapshot_squad,
+            snapshot::snapshot_tactics,
+            snapshot::snapshot_finances,
+            snapshot::snapshot_fixtures,
+            snapshot::snapshot_details,
             bridge_status,
             bridge_setup_now
         ])

@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use fmlibre_core::{FmDate, PlayerSummary, SquadMember, ATTRIBUTE_GROUPS, POSITIONS};
+use fmlibre_core::{
+    Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerSummary, SquadMember,
+    ATTRIBUTE_GROUPS, POSITIONS,
+};
 use serde::Serialize;
 use tauri::State;
 
@@ -113,6 +116,165 @@ pub fn read_squad(game: &mut Game) -> Result<SquadSnapshot, SnapshotError> {
 pub async fn snapshot_squad(state: State<'_, AppState>) -> Result<SquadSnapshot, SnapshotError> {
     let state = state.0.clone();
     tauri::async_runtime::spawn_blocking(move || with_game(&state, read_squad))
+        .await
+        .map_err(SnapshotError::failed)?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TacticsSnapshot {
+    pub game_date: Option<String>,
+    pub tactics: Vec<ClubTactic>,
+}
+
+pub fn read_tactics(game: &mut Game) -> Result<TacticsSnapshot, SnapshotError> {
+    let tactics = game
+        .session
+        .club_tactics(&game.club, &game.players)
+        .map_err(SnapshotError::failed)?;
+    Ok(TacticsSnapshot {
+        game_date: fmt_date(game.session.game_date()),
+        tactics,
+    })
+}
+
+#[tauri::command]
+pub async fn snapshot_tactics(
+    state: State<'_, AppState>,
+) -> Result<TacticsSnapshot, SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || with_game(&state, read_tactics))
+        .await
+        .map_err(SnapshotError::failed)?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinancesSnapshot {
+    pub finances: Option<Finances>,
+    /// 周薪空间（英镑）：周薪预算减当前工资单；任一侧读不到时为空。
+    pub wage_room: Option<i64>,
+}
+
+pub fn read_finances(game: &mut Game) -> Result<FinancesSnapshot, SnapshotError> {
+    let details = game
+        .session
+        .club_details(&game.club)
+        .map_err(SnapshotError::failed)?;
+    let finances = details.and_then(|details| details.finances);
+    let wage_room = finances.as_ref().and_then(|finances| {
+        let buyer = Buyer {
+            club: &game.club,
+            transfer_budget: Some(i64::from(finances.transfer_budget)),
+            wage_budget: Some(i64::from(finances.wage_budget)),
+        };
+        game.session.wage_room(&buyer, &game.players)
+    });
+    Ok(FinancesSnapshot {
+        finances,
+        wage_room,
+    })
+}
+
+#[tauri::command]
+pub async fn snapshot_finances(
+    state: State<'_, AppState>,
+) -> Result<FinancesSnapshot, SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || with_game(&state, read_finances))
+        .await
+        .map_err(SnapshotError::failed)?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FixturesSnapshot {
+    pub game_date: Option<String>,
+    /// 赛程是否读取成功；false 时 days 为空（单卡降级）。
+    pub available: bool,
+    /// 己队未来的比赛日，升序。
+    pub days: Vec<String>,
+}
+
+pub fn read_fixtures(game: &mut Game) -> Result<FixturesSnapshot, SnapshotError> {
+    let today = game.session.game_date();
+    let cached = match &game.fixtures {
+        Some((day, fixtures)) if Some(*day) == today => Some(fixtures.clone()),
+        _ => None,
+    };
+    let fixtures = match cached {
+        Some(fixtures) => fixtures,
+        None => {
+            // 只缓存成功结果：瞬时读取失败不拖累整个游戏日。
+            let read = game.session.fixtures().ok();
+            if let (Some(day), Some(fixtures)) = (today, &read) {
+                game.fixtures = Some((day, Some(fixtures.clone())));
+            }
+            read
+        }
+    };
+    let mut days = Vec::new();
+    let mut available = false;
+    if let (Some(fixtures), Some(today)) = (fixtures, today) {
+        if let Ok(team) = game.session.team_object(&game.club, 0) {
+            available = true;
+            days.extend(
+                fixtures
+                    .days_of(team)
+                    .filter(|&day| day > today)
+                    .filter_map(|day| fmt_date(Some(day))),
+            );
+        }
+    }
+    Ok(FixturesSnapshot {
+        game_date: fmt_date(today),
+        available,
+        days,
+    })
+}
+
+#[tauri::command]
+pub async fn snapshot_fixtures(
+    state: State<'_, AppState>,
+) -> Result<FixturesSnapshot, SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || with_game(&state, read_fixtures))
+        .await
+        .map_err(SnapshotError::failed)?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetailsSnapshot {
+    pub players: Vec<PlayerDetails>,
+}
+
+pub fn read_details(game: &mut Game) -> Result<DetailsSnapshot, SnapshotError> {
+    let senior = game
+        .session
+        .club_team_at(&game.club, 0, &game.players)
+        .map_err(SnapshotError::failed)?;
+    let mut players = Vec::with_capacity(senior.players.len());
+    for member in &senior.players {
+        if let Some(summary) = game.players.get(member.uid) {
+            let details = game
+                .session
+                .player_details(summary)
+                .map_err(SnapshotError::failed)?;
+            if let Some(details) = details {
+                players.push(details);
+            }
+        }
+    }
+    Ok(DetailsSnapshot { players })
+}
+
+#[tauri::command]
+pub async fn snapshot_details(
+    state: State<'_, AppState>,
+) -> Result<DetailsSnapshot, SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || with_game(&state, read_details))
         .await
         .map_err(SnapshotError::failed)?
 }
