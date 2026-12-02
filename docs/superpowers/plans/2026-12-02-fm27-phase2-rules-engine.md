@@ -996,6 +996,29 @@ describe("pickXI", () => {
     expect(dc.starter?.uid).not.toBe(103);
   });
 
+  it("红警排除优先于加权：健康球员优先于红警高 fit 球员", () => {
+    const healthy = stRow({ uid: 911, fit: { st: 70 } });
+    const redStar = stRow({ uid: 912, fit: { st: 95 }, member: { ...healthy.member, injuries: 1 } });
+    const oneSlot = [{ index: 0, position: "st", side: null, player: null }];
+    const result = pickXI({ slots: oneSlot, squad: [redStar, healthy], thresholds: t, rotation: 100 });
+    expect(result.assignments[0].starter.uid).toBe(911);
+  });
+
+  it("次选位置轮：最佳位是 st、mc 评分 ≥15 的球员可填 mc 槽", () => {
+    const versatile = stRow({ uid: 921, positionRatings: { st: 18, mc: 16 }, fit: { st: 80, mc: 60 } });
+    const pureSt = stRow({ uid: 922, positionRatings: { st: 17 }, fit: { st: 70 } });
+    const mcSlot = [{ index: 0, position: "mc", side: null, player: null }];
+    const result = pickXI({ slots: mcSlot, squad: [versatile, pureSt], thresholds: t, rotation: 0 });
+    expect(result.assignments[0].starter.uid).toBe(921);
+  });
+
+  it("兜底轮：位置评分低于 naturalRating 仍可按 fit 补位", () => {
+    const squadLow = [stRow({ uid: 931, positionRatings: { st: 10 }, fit: { st: 50 } })];
+    const oneSlot = [{ index: 0, position: "st", side: null, player: null }];
+    const result = pickXI({ slots: oneSlot, squad: squadLow, thresholds: t, rotation: 0 });
+    expect(result.assignments[0].starter.uid).toBe(931);
+  });
+
   it("锁定生效：锁定 102 到 mc 后不进入其他槽", () => {
     const locks = { 102: "mc" };
     const result = pickXI({ slots, squad, thresholds: t, locks, rotation: 0 });
@@ -1012,7 +1035,7 @@ describe("pickXI", () => {
       age: 20,
       currentAbility: 100,
       potentialAbility: 130,
-      fit: { st: 72 },
+      fit: { st: 73 },
       member: { ...veteran.member, matchSharpness: 5000 },
     });
     const oneSlot = [{ index: 0, position: "st", side: null, player: null }];
@@ -1125,7 +1148,7 @@ function rotationBonus(player, thresholds, rotation) {
     player.potentialAbility - player.currentAbility >= thresholds.wonderGap;
   if (youngHighPotential) bonus += 8 * t;
   if (player.member.matchSharpness / 100 < thresholds.sharpWarn) bonus += 6 * t;
-  return bonus;
+  return Math.min(8, bonus);
 }
 
 function assign(rows, used, eligible, rank, skipFilled = false) {
