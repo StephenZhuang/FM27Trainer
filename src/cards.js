@@ -29,6 +29,10 @@ const SORT_OPTIONS = [
   { key: "personality", label: "性格" },
 ];
 
+// 卡② 展开行与卡① 滑块拖动：轮询全量重绘时保持交互状态。
+const expandedRows = new Set();
+let draggingSlider = false;
+
 // state 由 main.js 派生：{ today, squad, tactics, finances, fixtures, fixtureDays,
 // detailsByUid, fits, redCount, catalog, scoutResults, scanError }。
 export function renderCards(root, state, settings, handlers) {
@@ -42,6 +46,7 @@ export function renderCards(root, state, settings, handlers) {
 
 function renderSelection(root, state, thresholds, settings, handlers) {
   const body = root.querySelector("#card-selection .body");
+  if (draggingSlider) return;
   const tactics = state.tactics?.tactics ?? [];
   if (tactics.length === 0) {
     body.innerHTML = `<p class="pending">无战术</p>`;
@@ -80,6 +85,16 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     <button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>
   `;
   const slider = body.querySelector("#rotation");
+  slider.addEventListener("pointerdown", () => {
+    draggingSlider = true;
+    window.addEventListener(
+      "pointerup",
+      () => {
+        draggingSlider = false;
+      },
+      { once: true },
+    );
+  });
   slider.addEventListener("input", () => {
     body.querySelector("#rotation-label").textContent = slider.value;
   });
@@ -140,7 +155,7 @@ function renderPositions(root, state, thresholds, settings, handlers) {
       .join(" · ");
     const wage =
       player.wage !== null && player.wage !== undefined ? `周薪 ${formatValue(player.wage)}` : "周薪 —";
-    const detail = `<tr class="detail" data-detail="${player.uid}" hidden><td colspan="8"><div>${personality}</div><div>${hidden}</div><div>${wage}</div></td></tr>`;
+    const detail = `<tr class="detail" data-detail="${player.uid}"${expandedRows.has(player.uid) ? "" : " hidden"}><td colspan="8"><div>${personality}</div><div>${hidden}</div><div>${wage}</div></td></tr>`;
     return main + detail;
   });
   body.innerHTML = `
@@ -163,7 +178,11 @@ function renderPositions(root, state, thresholds, settings, handlers) {
   body.querySelectorAll("tr.player").forEach((row) => {
     row.addEventListener("click", () => {
       const detail = body.querySelector(`[data-detail="${row.dataset.uid}"]`);
-      if (detail) detail.hidden = !detail.hidden;
+      if (!detail) return;
+      const uid = Number(row.dataset.uid);
+      if (expandedRows.has(uid)) expandedRows.delete(uid);
+      else expandedRows.add(uid);
+      detail.hidden = !expandedRows.has(uid);
     });
   });
 }
@@ -194,14 +213,10 @@ function renderTransfers(root, state, thresholds, settings, handlers) {
     <table>${rows.join("")}</table>
     ${state.scanError ? `<p class="warn">${state.scanError}</p>` : ""}
     ${groups}
-    <button class="copy" id="scan-transfers" title="扫描">⟳</button>
+    <button class="copy" id="scan-transfers" title="扫描"${state.scanning ? " disabled" : ""}>⟳</button>
   `;
-  body.querySelector("#scan-transfers").addEventListener("click", (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    Promise.resolve(handlers.onScan(shortfalls)).finally(() => {
-      button.disabled = false;
-    });
+  body.querySelector("#scan-transfers").addEventListener("click", () => {
+    handlers.onScan(shortfalls);
   });
 }
 

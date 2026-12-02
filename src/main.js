@@ -56,6 +56,7 @@ let derived = null;
 let lastStatus = "waiting";
 let scoutResults = {};
 let scanError = "";
+let scanning = false;
 
 const handlers = {
   onSettingsChange() {
@@ -67,7 +68,7 @@ const handlers = {
 
 function renderAll() {
   if (!derived) return;
-  renderCards(cardsRoot, { ...derived, scoutResults, scanError }, settings, handlers);
+  renderCards(cardsRoot, { ...derived, scoutResults, scanError, scanning }, settings, handlers);
   updateStatus();
 }
 
@@ -148,8 +149,10 @@ const HEAVY_TTL_MS = 10 * 60 * 1000;
 const scoutCache = new Map();
 
 async function scanTransfers(shortfalls) {
-  if (!derived) return;
+  if (!derived || scanning) return;
+  scanning = true;
   scanError = "";
+  renderAll();
   const thresholds = mergedThresholds(settings);
   const budget = derived.finances?.finances?.transferBudget ?? null;
   const maxFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
@@ -178,6 +181,7 @@ async function scanTransfers(shortfalls) {
   } catch (error) {
     scanError = String(error?.message ?? error);
   }
+  scanning = false;
   renderAll();
 }
 
