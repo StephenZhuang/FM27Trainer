@@ -869,22 +869,38 @@ writebackState: () => call("writeback_state"),
 
 - [ ] **Step 4: cards.js 卡①按钮**
 
-`renderSelection` 中：
+`renderSelection` 中（第 4 行 import 追加 `writebackRequest`）：
 
-- 计算 `const canApply = state.writebackEnabled && result.assignments.every((row) => row.starter);`
-- 模板在表格后追加按钮容器（替换原单独 `#copy-lineup` 位置）：
+```js
+import { pickXI, lineupText, writebackRequest } from "./rules/selection.js";
+```
+
+- 计算（expected 侧同样校验：游戏当前首发有空缺时按钮禁用并以 title 说明）：
+
+```js
+const request = writebackRequest(result, tactics[0].slots);
+const startersReady = request.starterUids.every((uid) => uid !== null);
+const expectedReady = request.expectedUids.every((uid) => uid !== null);
+const canApply = state.writebackEnabled && !state.writebackBusy && startersReady && expectedReady;
+```
+
+- 模板在表格后追加按钮容器（替换原单独 `#copy-lineup` 位置；在途时两按钮均禁用）：
 
 ```js
 const actions = state.writebackEnabled
   ? `<div class="card-actions">
        <button id="copy-lineup" title="复制对照卡">⧉</button>
-       <button id="apply-game" title="应用到游戏" ${canApply ? "" : "disabled"}>✓</button>
-       ${state.writebackCanUndo ? `<button id="undo-game" title="撤销写回">↺</button>` : ""}
+       <button id="apply-game" title="${expectedReady ? "应用到游戏" : "游戏当前首发有空缺"}" ${canApply ? "" : "disabled"}>✓</button>
+       ${state.writebackCanUndo ? `<button id="undo-game" title="撤销写回" ${state.writebackBusy ? "disabled" : ""}>↺</button>` : ""}
      </div>`
   : `<button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>`;
 ```
 
-- 写回结果提示：模板末尾 `<p class="dim" id="writeback-note"></p>`，`state.writebackMessage` 非空时填入。
+- 写回结果提示：模板末尾按 `writebackMessage` 渲染（失败用 warn 色；padding-right 避免被右下角按钮遮挡）：
+
+```js
+${state.writebackMessage ? `<p class="writeback-note${state.writebackError ? " warn" : ""}" id="writeback-note">${state.writebackMessage}</p>` : ""}
+```
 - 事件：
 
 ```js
@@ -898,6 +914,8 @@ body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUnd
 .card .card-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
 .card .card-actions button { background: none; border: none; color: #888; cursor: pointer; }
 .card .card-actions button:disabled { color: #444; cursor: default; }
+.card .writeback-note { margin: 6px 0 0; padding-right: 64px; color: #777; }
+.card .writeback-note.warn { color: #e6a23c; }
 ```
 
 - [ ] **Step 6: main.js 接线**
@@ -905,7 +923,8 @@ body.querySelector("#undo-game")?.addEventListener("click", () => handlers.onUnd
 导入 `writebackRequest`；新增状态与 handlers：
 
 ```js
-let writeback = { canUndo: false, message: "" };
+let writeback = { canUndo: false, busy: false, error: false, message: "" };
+let writebackSeq = 0;
 
 // 撤销可用性以后端快照为准（重复应用无变化时快照仍保留）。
 async function syncWritebackState() {
@@ -914,32 +933,69 @@ async function syncWritebackState() {
 }
 
 async function onApplyToGame(result, slots) {
+  if (writeback.busy) return;
   const request = writebackRequest(result, slots);
-  if (request.starterUids.some((uid) => uid === null) || request.expectedUids.some((uid) => uid === null)) {
-    writeback.message = "首发不完整，无法写回";
+  if (request.starterUids.some((uid) => uid === null)) {
+    writeback.error = true;
+    writeback.message = "推荐首发不完整，无法写回";
     renderAll();
     return;
   }
-  const response = await api.writebackApply(request.starterUids, request.expectedUids);
-  if (!response.ok) {
-    writeback.message = response.message || "写回失败";
+  if (request.expectedUids.some((uid) => uid === null)) {
+    writeback.error = true;
+    writeback.message = "游戏当前首发有空缺，无法写回";
     renderAll();
     return;
   }
-  await syncWritebackState();
-  writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
+  const seq = ++writebackSeq;
+  writeback.busy = true;
+  writeback.error = false;
+  writeback.message = "写回中…";
   renderAll();
-  void poller.refreshMid();
-  void poller.refreshLight();
+  try {
+    const response = await api.writebackApply(request.starterUids, request.expectedUids);
+    if (seq !== writebackSeq) return;
+    if (!response.ok) {
+      writeback.error = true;
+      writeback.message = response.message || "写回失败";
+      return;
+    }
+    await syncWritebackState();
+    if (seq !== writebackSeq) return;
+    writeback.message = response.data.changed ? `已写入 ${response.data.copies} 份副本` : "阵容一致，无需写入";
+    void poller.refreshMid();
+    void poller.refreshLight();
+  } finally {
+    if (seq === writebackSeq) {
+      writeback.busy = false;
+      renderAll();
+    }
+  }
 }
 
 async function onUndoWriteback() {
-  const response = await api.writebackUndo();
-  await syncWritebackState();
-  writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
+  if (writeback.busy) return;
+  const seq = ++writebackSeq;
+  writeback.busy = true;
+  writeback.error = false;
   renderAll();
-  void poller.refreshMid();
-  void poller.refreshLight();
+  try {
+    const response = await api.writebackUndo();
+    if (seq !== writebackSeq) return;
+    await syncWritebackState();
+    if (seq !== writebackSeq) return;
+    writeback.error = !response.ok;
+    writeback.message = response.ok ? `已撤销 ${response.data.copies} 份副本` : response.message || "撤销失败";
+    if (response.ok) {
+      void poller.refreshMid();
+      void poller.refreshLight();
+    }
+  } finally {
+    if (seq === writebackSeq) {
+      writeback.busy = false;
+      renderAll();
+    }
+  }
 }
 ```
 
@@ -955,6 +1011,8 @@ renderCards(cardsRoot, {
   scanning,
   writebackEnabled: Boolean(window.__TAURI__?.core?.invoke) && Boolean(derived.squad.knownBuild),
   writebackCanUndo: writeback.canUndo,
+  writebackBusy: writeback.busy,
+  writebackError: writeback.error,
   writebackMessage: writeback.message,
 }, settings, handlers);
 ```
