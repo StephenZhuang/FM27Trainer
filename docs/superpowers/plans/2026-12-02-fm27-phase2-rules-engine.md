@@ -1498,6 +1498,10 @@ const SORT_OPTIONS = [
   { key: "personality", label: "性格" },
 ];
 
+// 卡② 展开行与卡① 滑块拖动：轮询全量重绘时保持交互状态。
+const expandedRows = new Set();
+let draggingSlider = false;
+
 // state 由 main.js 派生：{ today, squad, tactics, finances, fixtures, fixtureDays,
 // detailsByUid, fits, redCount, catalog, scoutResults, scanError }。
 export function renderCards(root, state, settings, handlers) {
@@ -1511,6 +1515,7 @@ export function renderCards(root, state, settings, handlers) {
 
 function renderSelection(root, state, thresholds, settings, handlers) {
   const body = root.querySelector("#card-selection .body");
+  if (draggingSlider) return;
   const tactics = state.tactics?.tactics ?? [];
   if (tactics.length === 0) {
     body.innerHTML = `<p class="pending">无战术</p>`;
@@ -1549,6 +1554,16 @@ function renderSelection(root, state, thresholds, settings, handlers) {
     <button class="copy" id="copy-lineup" title="复制对照卡">⧉</button>
   `;
   const slider = body.querySelector("#rotation");
+  slider.addEventListener("pointerdown", () => {
+    draggingSlider = true;
+    window.addEventListener(
+      "pointerup",
+      () => {
+        draggingSlider = false;
+      },
+      { once: true },
+    );
+  });
   slider.addEventListener("input", () => {
     body.querySelector("#rotation-label").textContent = slider.value;
   });
@@ -1609,7 +1624,7 @@ function renderPositions(root, state, thresholds, settings, handlers) {
       .join(" · ");
     const wage =
       player.wage !== null && player.wage !== undefined ? `周薪 ${formatValue(player.wage)}` : "周薪 —";
-    const detail = `<tr class="detail" data-detail="${player.uid}" hidden><td colspan="8"><div>${personality}</div><div>${hidden}</div><div>${wage}</div></td></tr>`;
+    const detail = `<tr class="detail" data-detail="${player.uid}"${expandedRows.has(player.uid) ? "" : " hidden"}><td colspan="8"><div>${personality}</div><div>${hidden}</div><div>${wage}</div></td></tr>`;
     return main + detail;
   });
   body.innerHTML = `
@@ -1632,7 +1647,11 @@ function renderPositions(root, state, thresholds, settings, handlers) {
   body.querySelectorAll("tr.player").forEach((row) => {
     row.addEventListener("click", () => {
       const detail = body.querySelector(`[data-detail="${row.dataset.uid}"]`);
-      if (detail) detail.hidden = !detail.hidden;
+      if (!detail) return;
+      const uid = Number(row.dataset.uid);
+      if (expandedRows.has(uid)) expandedRows.delete(uid);
+      else expandedRows.add(uid);
+      detail.hidden = !expandedRows.has(uid);
     });
   });
 }
@@ -1663,14 +1682,10 @@ function renderTransfers(root, state, thresholds, settings, handlers) {
     <table>${rows.join("")}</table>
     ${state.scanError ? `<p class="warn">${state.scanError}</p>` : ""}
     ${groups}
-    <button class="copy" id="scan-transfers" title="扫描">⟳</button>
+    <button class="copy" id="scan-transfers" title="扫描"${state.scanning ? " disabled" : ""}>⟳</button>
   `;
-  body.querySelector("#scan-transfers").addEventListener("click", (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    Promise.resolve(handlers.onScan(shortfalls)).finally(() => {
-      button.disabled = false;
-    });
+  body.querySelector("#scan-transfers").addEventListener("click", () => {
+    handlers.onScan(shortfalls);
   });
 }
 
@@ -1779,6 +1794,7 @@ let derived = null;
 let lastStatus = "waiting";
 let scoutResults = {};
 let scanError = "";
+let scanning = false;
 
 const handlers = {
   onSettingsChange() {
@@ -1790,7 +1806,7 @@ const handlers = {
 
 function renderAll() {
   if (!derived) return;
-  renderCards(cardsRoot, { ...derived, scoutResults, scanError }, settings, handlers);
+  renderCards(cardsRoot, { ...derived, scoutResults, scanError, scanning }, settings, handlers);
   updateStatus();
 }
 
@@ -1871,8 +1887,10 @@ const HEAVY_TTL_MS = 10 * 60 * 1000;
 const scoutCache = new Map();
 
 async function scanTransfers(shortfalls) {
-  if (!derived) return;
+  if (!derived || scanning) return;
+  scanning = true;
   scanError = "";
+  renderAll();
   const thresholds = mergedThresholds(settings);
   const budget = derived.finances?.finances?.transferBudget ?? null;
   const maxFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
@@ -1901,6 +1919,7 @@ async function scanTransfers(shortfalls) {
   } catch (error) {
     scanError = String(error?.message ?? error);
   }
+  scanning = false;
   renderAll();
 }
 
@@ -2440,3 +2459,4 @@ git commit -m "docs: record Phase 2 acceptance"
 - **卡④ 口径待用户确认（Task 10 验收时）：** ①高潜边缘球员（同时命中「合同≤6 月+边缘→放」与「合同≤12 月+年轻高潜→续」）当前按 放→卖→续 顺序判为「放」；②合同状态「新星」码 10/11/13 不参与 key/fringe 分组，只按数值口径（年龄≤21 且 PA−CA≥10）判年轻高潜。如需调整须先改 spec 并获用户确认。
 - **卡② 口径待用户确认（Task 10 验收时）：** 「位置饱和」取组内 ≥3 人且排名 ≥3（rank≥2）；「卖」标签年龄线为 sellAge−2（默认 28），与卡④卖出线（sellAge，默认 30）不同；spec 未定义卡②卖口径。如需调整须先改 spec 并获用户确认。
 - **ClubIndex 常驻内存：** Task 7 起 Game 常驻俱乐部索引（数十 MB 量级，估算值）。Task 10 真机验收时观察应用内存占用；若超预期再评估按需加载。
+- **渲染层已知取舍（Task 8 质量审查登记，不阻塞）：** ①球员名 / 俱乐部名等游戏内存字符串直插 innerHTML 未转义（本地自用，名字含 `&`/`<` 会渲染错乱而非安全问题）；②四卡渲染无逐卡 try/catch，单卡异常会中断后续卡片（异常即缺陷，交由手测暴露）；③`HEAVY_TTL_MS` 在 poll.js 与 main.js 各定义一份（不同缓存域，改动需同步）；④settings.locks 中指向已不存在球员 / 位置的无效锁无清理入口，渲染时静默忽略。
