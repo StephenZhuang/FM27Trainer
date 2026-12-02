@@ -1443,6 +1443,7 @@ git commit -m "feat: add scout_position command and transfer shortfall rules (ca
 - Create: `src/fixtures/offline.json`（离线样例：复用 Task 2 的三名球员，构造四命令返回形态）
 - Modify: `src/api.js`（加 `scout`）
 - Modify: `src/main.js`（接线：派生数据 + 四卡 + 扫描 + 离线模式）
+- Modify: `src/shell.js`（`__TAURI__` 缺失时窗口操作守卫，供浏览器直接打开 fixture 预览）
 - Modify: `src/styles.css`（卡片样式）
 
 **UI 约定（用户偏好）：** 无解释性句子；卡片标题保留四卡名；数据行 + 标签；卡片内操作按钮贴右下角、纯图标。
@@ -2044,6 +2045,27 @@ const invoke = window.__TAURI__?.core?.invoke ?? (() => Promise.reject(new Error
 ```js
 // src/api.js（对象内新增一行）
   scout: (request) => call("scout_position", { request }),
+```
+
+- [ ] **Step 4b: `src/shell.js` 非 Tauri 守卫**
+
+`main.js` 模块顶层 `new Shell()` 会立即访问 `window.__TAURI__.window`；浏览器直接打开 dev URL（fixture 预览）时 `__TAURI__` 缺失会让整个 main.js 崩溃。五处守卫：
+
+```js
+// 构造函数
+this.win = window.__TAURI__?.window?.getCurrentWindow() ?? null;
+
+// init() 开头
+if (!this.win) return this.stored.alwaysOnTop;
+
+// toggleCollapsed() 开头（busy 判定之前）
+if (!this.win) return this.collapsed;
+
+// toggleAlwaysOnTop() 开头
+if (!this.win) return this.stored.alwaysOnTop;
+
+// close()
+void this.win?.close();
 ```
 
 - [ ] **Step 5: 四卡容器改造（在 `src/main.js` 模板字符串内，`index.html` 不动）**
