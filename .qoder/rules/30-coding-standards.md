@@ -25,10 +25,8 @@ globs: "*.rs,*.js,*.html,*.css"
 
 ## 编辑后验证（必须执行）
 
-脚手架未初始化；Phase 0 完成后在此回写实际命令。预期：
-
-- **Rust 修改后**：`cargo check`（src-tauri 目录），核心逻辑补跑 `cargo clippy`
-- **规则引擎修改后**：`npm test`
-- **前端 UI 修改后**：`npm run build` 或 `tauri dev` 手测对应卡片
+- **Rust 修改后**：`cargo check --manifest-path src-tauri/Cargo.toml`（在仓库根目录执行）
+- **前端 UI 修改后**：`npm run build`
+- **规则引擎修改后**：`npm test`（Phase 2 引入 vitest 后生效）
 - 验证失败时，先定位原因并修复，再继续后续编辑
-- 构建与测试一律以非交互方式在后台运行，不启动浏览器窗口或弹窗
+- 构建与测试一律以非交互方式在后台运行，不启动浏览器窗口或弹窗；`tauri dev` 须显式设置长超时并在确认启动后停止

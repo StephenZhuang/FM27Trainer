@@ -21,8 +21,9 @@ FM27Trainer（FM27 AI 助教）是《Football Manager 27》的本地智能分析
 - Rust 后端依赖 fmlibre-core（GPL-3.0，git 锁定 rev），只经其公开 API 访问游戏内存
 - 前端 HTML/CSS/JS 原生实现，不引入 React 等框架；业务规则全部在 JS 规则引擎（纯函数）
 - 界面中文；悬浮窗无边框、置顶、可折叠；游戏需窗口化运行
-- 依赖选型在 Phase 0 脚手架初始化时确定并回写本文件；同类依赖禁止引入第二套
-- 计划选型（Phase 0 确认后回写）：JS 测试框架 vitest（规则引擎 fixture 单测）
+- 依赖选型已登记：Tauri 2、Vite 7、前端 vanilla ES modules（无框架）；数据层 fmlibre-core + fmlibre-mem（git 锁定 rev eec46c6ec9e28960879d28cad23a58fe41b1e2f0）；JS 测试框架 vitest 于 Phase 2 引入
+- macOS 桥接产物由 scripts/build-bridge.sh 本地构建到 src-tauri/resources/macos/（不提交）；Windows 无需桥接
+- 同类依赖禁止引入第二套
 - 明确禁止：LLM / 对话 / 联网 / 任何网络监听端口 / 其他 UI 框架
 
 ## 事实源约定
