@@ -960,6 +960,29 @@ const slots = [
   { index: 3, position: "st", side: null, player: null },
 ];
 
+// 合成行：只带 pickXI 所需字段（st 单位置）。
+const stRow = (overrides) => ({
+  uid: 900,
+  name: "x",
+  age: 24,
+  currentAbility: 120,
+  potentialAbility: 120,
+  transferValue: 0,
+  positionRatings: { st: 18 },
+  fit: { st: 80 },
+  member: {
+    playsHere: true,
+    loan: false,
+    condition: 9000,
+    matchSharpness: 8000,
+    jadedness: 0,
+    morale: 15,
+    injuries: 0,
+    bans: 0,
+  },
+  ...overrides,
+});
+
 describe("pickXI", () => {
   it("自然位优先：ST 槽给前锋甲", () => {
     const result = pickXI({ slots, squad, thresholds: t, locks: {}, rotation: 0 });
@@ -982,9 +1005,29 @@ describe("pickXI", () => {
     expect(usedTwice.length).toBe(1);
   });
 
-  it("轮换档 100 时年轻高潜加权（中场乙体能红警不可用，不参与）", () => {
-    const result = pickXI({ slots, squad, thresholds: t, locks: {}, rotation: 100 });
-    expect(result.assignments.length).toBe(4);
+  it("轮换档加权：培养档让年轻高潜+低锐度球员上位", () => {
+    const veteran = stRow({ uid: 901, fit: { st: 80 } });
+    const prospect = stRow({
+      uid: 902,
+      age: 20,
+      currentAbility: 100,
+      potentialAbility: 130,
+      fit: { st: 72 },
+      member: { ...veteran.member, matchSharpness: 5000 },
+    });
+    const oneSlot = [{ index: 0, position: "st", side: null, player: null }];
+    const zero = pickXI({ slots: oneSlot, squad: [veteran, prospect], thresholds: t, rotation: 0 });
+    expect(zero.assignments[0].starter.uid).toBe(901);
+    const full = pickXI({ slots: oneSlot, squad: [veteran, prospect], thresholds: t, rotation: 100 });
+    expect(full.assignments[0].starter.uid).toBe(902);
+    expect(full.assignments[0].warnings).toContain("sharp");
+  });
+
+  it("赛程密集标记", () => {
+    const dense = pickXI({ slots, squad, thresholds: t, fixtureDays: 3 });
+    expect(dense.congested).toBe(true);
+    const calm = pickXI({ slots, squad, thresholds: t, fixtureDays: 2 });
+    expect(calm.congested).toBe(false);
   });
 
   it("对照卡文本按槽位顺序且含替补", () => {
