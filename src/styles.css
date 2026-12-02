@@ -164,3 +164,8 @@ body.collapsed .statusbar {
 .card h3 { font-size: 12px; margin: 8px 0 2px; color: #999; font-weight: normal; }
 .tag-renew { color: #4caf50; } .tag-sell { color: #e6a23c; } .tag-release { color: #f56c6c; }
 .tag-keep { color: #888; } .tag-loan { color: #64b5f6; }
+.settings .fields { display: flex; flex-direction: column; gap: 4px; }
+.settings .fields label { display: flex; justify-content: space-between; font-size: 12px; }
+.settings .fields input[type="number"] { width: 80px; }
+.settings .exclude { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; }
+.settings .exclude label { display: inline-flex; align-items: center; gap: 2px; }

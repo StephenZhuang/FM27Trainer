@@ -5,7 +5,7 @@ import { loadCatalog } from "./catalog.js";
 import { availability, calculateFits } from "./rules/primitives.js";
 import { mergedThresholds } from "./rules/thresholds.js";
 import { renderCards } from "./cards.js";
-import { loadSettings, saveSettings } from "./settings.js";
+import { loadSettings, saveSettings, renderSettingsPanel } from "./settings.js";
 
 const app = document.querySelector("#app");
 app.innerHTML = `
@@ -35,6 +35,10 @@ app.innerHTML = `
       <span id="bridge-status"></span>
     </div>
   </details>
+  <details class="settings">
+    <summary>分析设置</summary>
+    <div class="fields" id="analysis-settings"></div>
+  </details>
 `;
 
 const dot = document.querySelector("#dot");
@@ -52,6 +56,15 @@ const STATUS_TEXT = {
 const poller = new Poller();
 let catalog = null;
 let settings = loadSettings();
+const analysisEl = document.querySelector("#analysis-settings");
+
+function renderSettings() {
+  renderSettingsPanel(analysisEl, settings, catalog, () => {
+    saveSettings(settings);
+    renderAll();
+  });
+}
+
 let derived = null;
 let lastStatus = "waiting";
 let scoutResults = {};
@@ -291,10 +304,12 @@ async function boot() {
   if (new URLSearchParams(location.search).has("fixture")) {
     const data = (await import("./fixtures/offline.json")).default;
     catalog = data.catalog;
+    renderSettings();
     await initFixtureMode(data);
     return;
   }
   await ensureCatalog();
+  renderSettings();
   poller.start();
 }
 boot().catch((error) => console.error(error));
