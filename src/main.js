@@ -1,6 +1,11 @@
 import { api } from "./api.js";
 import { Poller } from "./poll.js";
 import { Shell } from "./shell.js";
+import { loadCatalog } from "./catalog.js";
+import { availability, calculateFits } from "./rules/primitives.js";
+import { mergedThresholds } from "./rules/thresholds.js";
+import { renderCards } from "./cards.js";
+import { loadSettings, saveSettings } from "./settings.js";
 
 const app = document.querySelector("#app");
 app.innerHTML = `
@@ -17,10 +22,10 @@ app.innerHTML = `
     <span id="status">等待游戏</span>
   </section>
   <main class="cards">
-    <article class="card"><h2>选人与轮换</h2><p class="pending">Phase 2</p></article>
-    <article class="card"><h2>同位置人员评估</h2><p class="pending">Phase 2</p></article>
-    <article class="card"><h2>转会目标清单</h2><p class="pending">Phase 2</p></article>
-    <article class="card"><h2>卖人与续约建议</h2><p class="pending">Phase 2</p></article>
+    <article class="card" id="card-selection"><h2>选人与轮换</h2><div class="body"><p class="pending">等待游戏</p></div></article>
+    <article class="card" id="card-positions"><h2>同位置人员评估</h2><div class="body"><p class="pending">等待游戏</p></div></article>
+    <article class="card" id="card-transfers"><h2>转会目标清单</h2><div class="body"><p class="pending">等待游戏</p></div></article>
+    <article class="card" id="card-contracts"><h2>卖人与续约建议</h2><div class="body"><p class="pending">等待游戏</p></div></article>
   </main>
   <details class="settings">
     <summary>桥接设置</summary>
@@ -35,6 +40,7 @@ app.innerHTML = `
 const dot = document.querySelector("#dot");
 const statusEl = document.querySelector("#status");
 const bridgeStatusEl = document.querySelector("#bridge-status");
+const cardsRoot = document.querySelector(".cards");
 
 const STATUS_TEXT = {
   waiting: "等待游戏",
@@ -44,18 +50,143 @@ const STATUS_TEXT = {
 };
 
 const poller = new Poller();
-poller.on((state) => {
-  dot.dataset.level =
-    state.status === "ready" ? "ok" : state.status === "waiting" ? "idle" : "error";
-  if (state.status === "ready" && state.squad) {
-    const squad = state.squad;
+let catalog = null;
+let settings = loadSettings();
+let derived = null;
+let lastStatus = "waiting";
+let scoutResults = {};
+let scanError = "";
+
+const handlers = {
+  onSettingsChange() {
+    saveSettings(settings);
+    renderAll();
+  },
+  onScan: scanTransfers,
+};
+
+function renderAll() {
+  if (!derived) return;
+  renderCards(cardsRoot, { ...derived, scoutResults, scanError }, settings, handlers);
+  updateStatus();
+}
+
+function updateStatus() {
+  if (derived) {
+    const squad = derived.squad;
     const version = squad.knownBuild ? "" : " · 未验证版本";
-    statusEl.textContent = `${squad.club.name} · ${squad.gameDate ?? "未知日期"} · ${squad.squad.length} 人${version}`;
-  } else {
-    statusEl.textContent = STATUS_TEXT[state.status] ?? "读取失败";
+    const red = derived.redCount > 0 ? ` · 红警 ${derived.redCount}` : "";
+    statusEl.textContent = `${squad.club.name} · ${derived.today ?? "未知日期"} · ${squad.squad.length} 人${version}${red}`;
+    dot.dataset.level = "ok";
+    return;
   }
+  if (lastStatus === "ready") {
+    statusEl.textContent = "加载规则";
+    dot.dataset.level = "idle";
+    return;
+  }
+  statusEl.textContent = STATUS_TEXT[lastStatus] ?? "读取失败";
+  dot.dataset.level = lastStatus === "waiting" ? "idle" : "error";
+}
+
+function unwrap(settled) {
+  return settled?.status === "fulfilled" && settled.value?.ok ? settled.value.data : null;
+}
+
+function deriveState(state) {
+  if (state.status !== "ready" || !state.squad || !catalog) return null;
+  const squad = state.squad;
+  const mid = state.mid ?? {};
+  const details = unwrap(mid.details);
+  const detailsByUid = {};
+  for (const detail of details?.players ?? []) detailsByUid[detail.uid] = detail;
+  const thresholds = mergedThresholds(settings);
+  const fits = calculateFits(squad.squad, catalog).map((player) => {
+    const detail = detailsByUid[player.uid];
+    return {
+      ...player,
+      squadStatus: detail?.contract?.squadStatus ?? null,
+      personality: detail?.personality ?? null,
+      wage: detail?.contract?.wage ?? null,
+      hidden: detail?.attributes
+        ? Object.fromEntries(
+            (catalog.attributeGroups.find(([name]) => name === "hidden")?.[1] ?? []).map(
+              (key) => [key, detail.attributes[key]?.value ?? null],
+            ),
+          )
+        : null,
+      bestFit: Math.max(...Object.values(player.fit).filter((value) => value !== null), 0),
+    };
+  });
+  const today = squad.gameDate ?? null;
+  const fixtures = unwrap(mid.fixtures);
+  const fixtureDays =
+    today && fixtures?.available
+      ? fixtures.days.filter((date) => {
+          const diff =
+            (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000;
+          return diff >= 0 && diff <= thresholds.congestDays;
+        }).length
+      : 0;
+  const redCount = fits.filter((player) => availability(player.member, thresholds).red).length;
+  return {
+    ready: true,
+    today,
+    squad,
+    tactics: unwrap(mid.tactics),
+    finances: unwrap(mid.finances),
+    fixtures,
+    fixtureDays,
+    detailsByUid,
+    fits,
+    redCount,
+    catalog,
+  };
+}
+
+const HEAVY_TTL_MS = 10 * 60 * 1000;
+const scoutCache = new Map();
+
+async function scanTransfers(shortfalls) {
+  if (!derived) return;
+  scanError = "";
+  const thresholds = mergedThresholds(settings);
+  const budget = derived.finances?.finances?.transferBudget ?? null;
+  const maxFee = budget !== null ? Math.floor(budget * thresholds.budgetShare) : undefined;
+  const cacheKey = (position, purpose) => `${derived.today}|${position}|${purpose}|${maxFee ?? ""}`;
+  const load = async (position, purpose, extra = {}) => {
+    const key = cacheKey(position, purpose);
+    const hit = scoutCache.get(key);
+    if (hit && Date.now() - hit.at < HEAVY_TTL_MS) return hit.data;
+    const result = await api.scout({ position, purpose, limit: 10, ...extra });
+    if (!result.ok) throw new Error(result.message);
+    scoutCache.set(key, { at: Date.now(), data: result.data });
+    return result.data;
+  };
+  try {
+    const results = {};
+    await Promise.all(
+      shortfalls.map(async (row) => {
+        const [first, future] = await Promise.all([
+          load(row.position, "firstTeam"),
+          load(row.position, "future", maxFee !== undefined ? { maxFee } : {}),
+        ]);
+        results[row.position] = { first, future };
+      }),
+    );
+    scoutResults = results;
+  } catch (error) {
+    scanError = String(error?.message ?? error);
+  }
+  renderAll();
+}
+
+poller.on((state) => {
+  lastStatus = state.status;
+  derived = deriveState(state);
+  updateStatus();
+  renderAll();
 });
-poller.start();
 
 const shell = new Shell();
 const pinButton = document.querySelector("#pin");
@@ -120,3 +251,42 @@ document.querySelector("#bridge-setup").addEventListener("click", async (event) 
     button.disabled = false;
   }
 });
+
+async function ensureCatalog() {
+  while (!catalog) {
+    try {
+      catalog = await loadCatalog();
+    } catch (error) {
+      console.error(error);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
+}
+
+async function initFixtureMode() {
+  const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+  lastStatus = "ready";
+  derived = deriveState({
+    status: "ready",
+    message: "",
+    squad: data.squad,
+    mid: {
+      tactics: { status: "fulfilled", value: { ok: true, data: data.tactics } },
+      finances: { status: "fulfilled", value: { ok: true, data: data.finances } },
+      fixtures: { status: "fulfilled", value: { ok: true, data: data.fixtures } },
+      details: { status: "fulfilled", value: { ok: true, data: data.details } },
+    },
+  });
+  updateStatus();
+  renderAll();
+}
+
+async function boot() {
+  await ensureCatalog();
+  if (new URLSearchParams(location.search).has("fixture")) {
+    await initFixtureMode();
+    return;
+  }
+  poller.start();
+}
+boot().catch((error) => console.error(error));

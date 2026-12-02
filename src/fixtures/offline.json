@@ -1,0 +1,104 @@
+{
+  "squad": {
+    "gameDate": "2034-08-18",
+    "knownBuild": true,
+    "loads": 1,
+    "club": { "uid": 744, "name": "约克城" },
+    "squad": [
+      {
+        "uid": 101,
+        "name": "前锋甲",
+        "age": 24,
+        "nation": "England",
+        "positions": ["st", "amc"],
+        "currentAbility": 140,
+        "potentialAbility": 150,
+        "contractExpires": "2036-06-30",
+        "transferValue": 25000000,
+        "transferListed": false,
+        "loanListed": false,
+        "positionRatings": { "gk": 1, "sw": 2, "dl": 1, "dc": 4, "dr": 1, "dm": 5, "ml": 8, "mc": 10, "mr": 8, "aml": 12, "amc": 15, "amr": 12, "st": 18, "wbl": 1, "wbr": 1 },
+        "attributes": { "finishing": 16, "off_the_ball": 15, "anticipation": 14, "composure": 13, "technique": 14, "first_touch": 14, "acceleration": 15, "pace": 15, "consistency": 14 },
+        "member": { "uid": 101, "playsHere": true, "loan": null, "condition": 8500, "matchSharpness": 7500, "jadedness": 50, "morale": 15, "injuries": 0, "bans": 0 }
+      },
+      {
+        "uid": 102,
+        "name": "中场乙",
+        "age": 20,
+        "nation": "Spain",
+        "positions": ["mc", "dm"],
+        "currentAbility": 120,
+        "potentialAbility": 150,
+        "contractExpires": "2035-07-31",
+        "transferValue": 12000000,
+        "transferListed": false,
+        "loanListed": false,
+        "positionRatings": { "gk": 1, "sw": 2, "dl": 2, "dc": 5, "dr": 2, "dm": 16, "ml": 6, "mc": 17, "mr": 6, "aml": 4, "amc": 12, "amr": 4, "st": 2, "wbl": 2, "wbr": 2 },
+        "attributes": { "passing": 15, "tackling": 12, "vision": 14, "decisions": 13, "technique": 14, "work_rate": 15, "stamina": 14, "consistency": 12 },
+        "member": { "uid": 102, "playsHere": true, "loan": null, "condition": 5500, "matchSharpness": 4000, "jadedness": 400, "morale": 12, "injuries": 0, "bans": 0 }
+      },
+      {
+        "uid": 103,
+        "name": "后卫丙",
+        "age": 33,
+        "nation": "England",
+        "positions": ["dc"],
+        "currentAbility": 130,
+        "potentialAbility": 130,
+        "contractExpires": "2034-01-31",
+        "transferValue": 800000,
+        "transferListed": false,
+        "loanListed": false,
+        "positionRatings": { "gk": 1, "sw": 10, "dl": 8, "dc": 16, "dr": 8, "dm": 8, "ml": 2, "mc": 5, "mr": 2, "aml": 1, "amc": 1, "amr": 1, "st": 1, "wbl": 2, "wbr": 2 },
+        "attributes": { "marking": 15, "tackling": 15, "heading": 14, "positioning": 15, "jumping_reach": 13, "strength": 14, "concentration": 13, "anticipation": 14, "composure": 12, "decisions": 13, "bravery": 14, "pace": 9 },
+        "member": { "uid": 103, "playsHere": true, "loan": null, "condition": 7000, "matchSharpness": 6000, "jadedness": 100, "morale": 10, "injuries": 1, "bans": 0 }
+      }
+    ]
+  },
+  "tactics": {
+    "gameDate": "2034-08-18",
+    "tactics": [
+      {
+        "style": "CONT",
+        "copies": 3,
+        "slots": [
+          { "index": 0, "position": "dc", "player": 103 },
+          { "index": 1, "position": "mc", "player": 102 },
+          { "index": 2, "position": "mc", "player": null },
+          { "index": 3, "position": "st", "player": 101 }
+        ]
+      }
+    ]
+  },
+  "finances": {
+    "finances": { "transferBudget": 50000000, "wageBudget": 500000 },
+    "wageRoom": 120000
+  },
+  "fixtures": {
+    "gameDate": "2034-08-18",
+    "available": true,
+    "days": ["2034-08-20", "2034-08-21", "2034-08-23", "2034-08-30"]
+  },
+  "details": {
+    "players": [
+      {
+        "uid": 101,
+        "personality": { "adaptability": 14, "ambition": 16, "loyalty": 12, "pressure": 13, "professionalism": 15, "sportsmanship": 12, "temperament": 14, "controversy": 6 },
+        "attributes": { "consistency": { "raw": 68, "value": 14 }, "dirtiness": { "raw": 20, "value": 4 }, "important_matches": { "raw": 72, "value": 15 }, "injury_proneness": { "raw": 25, "value": 5 }, "versatility": { "raw": 55, "value": 11 } },
+        "contract": { "wage": 25000, "expires": { "year": 2036, "month": 6, "day": 30 }, "squadStatus": 3 }
+      },
+      {
+        "uid": 102,
+        "personality": { "adaptability": 15, "ambition": 18, "loyalty": 10, "pressure": 12, "professionalism": 16, "sportsmanship": 14, "temperament": 12, "controversy": 8 },
+        "attributes": { "consistency": { "raw": 58, "value": 12 }, "dirtiness": { "raw": 30, "value": 6 }, "important_matches": { "raw": 60, "value": 12 }, "injury_proneness": { "raw": 35, "value": 7 }, "versatility": { "raw": 65, "value": 13 } },
+        "contract": { "wage": 8000, "expires": { "year": 2035, "month": 7, "day": 31 }, "squadStatus": 10 }
+      },
+      {
+        "uid": 103,
+        "personality": { "adaptability": 10, "ambition": 12, "loyalty": 16, "pressure": 14, "professionalism": 13, "sportsmanship": 15, "temperament": 10, "controversy": 12 },
+        "attributes": { "consistency": { "raw": 64, "value": 13 }, "dirtiness": { "raw": 45, "value": 9 }, "important_matches": { "raw": 55, "value": 11 }, "injury_proneness": { "raw": 60, "value": 12 }, "versatility": { "raw": 40, "value": 8 } },
+        "contract": { "wage": 15000, "expires": { "year": 2034, "month": 1, "day": 31 }, "squadStatus": 7 }
+      }
+    ]
+  }
+}

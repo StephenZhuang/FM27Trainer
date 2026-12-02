@@ -1,4 +1,5 @@
-const invoke = window.__TAURI__.core.invoke;
+// 浏览器直接打开 dev URL（?fixture 预览）时无 __TAURI__：调用一律失败，而不是模块加载崩溃。
+const invoke = window.__TAURI__?.core?.invoke ?? (() => Promise.reject(new Error("Tauri 未注入")));
 
 async function call(command, args) {
   try {
@@ -19,6 +20,7 @@ export const api = {
   details: () => call("snapshot_details"),
   search: (filter = {}, order = {}, limit) => call("search_players", { filter, order, limit }),
   catalog: () => call("role_catalog"),
+  scout: (request) => call("scout_position", { request }),
   bridgeStatus: () => call("bridge_status"),
   bridgeSetup: () => call("bridge_setup_now"),
 };

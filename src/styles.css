@@ -144,3 +144,23 @@ body.collapsed .settings {
 body.collapsed .statusbar {
   border-bottom: none;
 }
+
+.card table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.card td { padding: 2px 4px; border-bottom: 1px solid #222; }
+.card td.dim { color: #777; }
+.card .warn { color: #e6a23c; }
+.card .pending { color: #666; }
+.card .rotation { display: flex; gap: 8px; align-items: center; }
+.card .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.card .chip { font-size: 11px; padding: 1px 6px; border: 1px solid #333; background: none; color: inherit; border-radius: 3px; }
+.card .chip.active { background: #2b6cb0; border-color: #2b6cb0; }
+.card { position: relative; }
+.card .copy { position: absolute; right: 8px; bottom: 8px; background: none; border: none; color: #888; cursor: pointer; }
+.card tr.player { cursor: pointer; }
+.card tr.detail td { color: #999; font-size: 11px; padding: 2px 4px 6px; }
+.card tr.detail div { margin-bottom: 2px; }
+.card .mini-lock { background: none; border: none; color: #555; cursor: pointer; font-size: 11px; padding: 0 2px; }
+.card .mini-lock.active { color: #e6a23c; }
+.card h3 { font-size: 12px; margin: 8px 0 2px; color: #999; font-weight: normal; }
+.tag-renew { color: #4caf50; } .tag-sell { color: #e6a23c; } .tag-release { color: #f56c6c; }
+.tag-keep { color: #888; } .tag-loan { color: #64b5f6; }
