@@ -25,7 +25,8 @@ export const SETTING_FIELDS = [
   { key: "contractWarnMonths", label: "合同预警月数", fallback: DEFAULTS.contractWarnMonths },
   { key: "contractReleaseMonths", label: "不续约月数", fallback: DEFAULTS.contractReleaseMonths },
   { key: "sellAge", label: "卖出年龄线", fallback: DEFAULTS.sellAge },
-  { key: "prospectAge", label: "潜力股年龄上限", fallback: DEFAULTS.prospectAge },
+  { key: "valueMin", label: "身价下限", fallback: DEFAULTS.valueMin },
+  { key: "prospectAge", label: "年轻替补年龄上限", fallback: DEFAULTS.prospectAge },
   { key: "budgetShare", label: "转会预算份额", fallback: DEFAULTS.budgetShare, step: 0.05 },
 ];
 
