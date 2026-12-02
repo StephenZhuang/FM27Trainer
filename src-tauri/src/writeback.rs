@@ -304,8 +304,9 @@ fn scan_groups(
     let (Some(selection), Some(tactics)) = (&layout.selection, &layout.tactics) else {
         return Err(SnapshotError::rejected("布局未放置 selection/tactics"));
     };
-    // 索引字节位于 list 头后 0x18（内置 0x1000/0x1018 与 macOS build 覆盖 0x1008/0x1020
-    // 的差值一致）；取会话布局（profile 解析后），上游若变更该差值即拒绝识别。
+    // 索引字节位于 list 头后 0x18（Windows 内置 0x1010/0x1028、macOS 内置 0x1000/0x1018、
+    // macOS build 覆盖 0x1008/0x1020，差值均 0x18）；取会话布局（profile 解析后），
+    // 上游若变更该差值即拒绝识别。
     let gap = tactics
         .current
         .checked_sub(tactics.tactics)
