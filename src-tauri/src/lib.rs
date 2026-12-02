@@ -4,6 +4,7 @@ mod writeback;
 
 use game::AppState;
 use serde::Serialize;
+use tauri::State;
 
 pub fn run() {
     tauri::Builder::default()
@@ -17,11 +18,22 @@ pub fn run() {
             snapshot::search_players,
             snapshot::role_catalog,
             snapshot::scout_position,
+            writeback_probe,
             bridge_status,
             bridge_setup_now
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[tauri::command]
+async fn writeback_probe(
+    state: State<'_, AppState>,
+) -> Result<writeback::ProbeReport, game::SnapshotError> {
+    let state = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || game::with_game(&state, writeback::probe))
+        .await
+        .map_err(game::SnapshotError::failed)?
 }
 
 #[derive(Serialize)]

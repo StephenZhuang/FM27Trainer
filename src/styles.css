@@ -178,3 +178,4 @@ body.collapsed .statusbar {
 .settings .fields input[type="number"] { width: 80px; }
 .settings .exclude { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; }
 .settings .exclude label { display: inline-flex; align-items: center; gap: 2px; }
+.settings .probe { max-height: 260px; overflow: auto; font-size: 11px; color: #999; white-space: pre-wrap; }

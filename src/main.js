@@ -32,8 +32,10 @@ app.innerHTML = `
     <div class="actions">
       <button id="bridge-check">桥接状态</button>
       <button id="bridge-setup">设置桥接（需先退出 Steam）</button>
+      <button id="writeback-probe">写回诊断</button>
       <span id="bridge-status"></span>
     </div>
+    <pre id="writeback-probe-output" class="probe"></pre>
   </details>
   <details class="settings">
     <summary>分析设置</summary>
@@ -275,6 +277,13 @@ document.querySelector("#bridge-setup").addEventListener("click", async (event) 
   } finally {
     button.disabled = false;
   }
+});
+
+document.querySelector("#writeback-probe").addEventListener("click", async () => {
+  const output = document.querySelector("#writeback-probe-output");
+  output.textContent = "扫描中…";
+  const result = await api.writebackProbe();
+  output.textContent = result.ok ? JSON.stringify(result.data, null, 2) : result.message;
 });
 
 async function ensureCatalog() {

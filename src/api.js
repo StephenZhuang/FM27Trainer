@@ -23,4 +23,5 @@ export const api = {
   scout: (request) => call("scout_position", { request }),
   bridgeStatus: () => call("bridge_status"),
   bridgeSetup: () => call("bridge_setup_now"),
+  writebackProbe: () => call("writeback_probe"),
 };

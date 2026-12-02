@@ -6,7 +6,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use fmlibre_core::{layout_for, rtti, Layout, SelectionLayout, TacticsLayout, GAME_PLUGIN};
+use fmlibre_mem::{list_modules, Module, Process};
 use serde::Serialize;
+
+use crate::game::{Game, SnapshotError};
 
 /// 空槽位的 person id。
 pub const EMPTY: u32 = u32::MAX;
@@ -130,6 +134,222 @@ pub fn state_info(state: &State) -> StateInfo {
             .unwrap_or_else(PoisonError::into_inner)
             .is_some(),
     }
+}
+
+/// FM27 布局；内置布局无 selection overrides，与 Session 内部所用一致。
+fn layout_27() -> Result<Layout, SnapshotError> {
+    layout_for(27).ok_or_else(|| SnapshotError::rejected("缺少 FM27 布局"))
+}
+
+fn game_plugin(process: &Process) -> Result<Module, SnapshotError> {
+    list_modules(process)
+        .map_err(SnapshotError::failed)?
+        .into_iter()
+        .find(|module| module.name.eq_ignore_ascii_case(GAME_PLUGIN))
+        .ok_or_else(|| SnapshotError::failed("未找到游戏插件模块"))
+}
+
+/// 己队球员的 person id → uid（写回识别与校验共用）。
+fn people_uids(
+    process: &Process,
+    game: &Game,
+    layout: &Layout,
+) -> Result<HashMap<u32, u32>, SnapshotError> {
+    let (Some(selection), p) = (&layout.selection, &layout.player) else {
+        return Err(SnapshotError::rejected("布局未放置 selection"));
+    };
+    let mut people = HashMap::new();
+    for player in game
+        .players
+        .iter()
+        .filter(|player| player.club_uid == Some(game.club.uid))
+    {
+        if let Ok(id) =
+            process.read_u32(player.address + p.at(selection.player_person, player.shift))
+        {
+            people.insert(id, player.uid);
+        }
+    }
+    if people.is_empty() {
+        return Err(SnapshotError::rejected("未找到己队球员的 person id"));
+    }
+    Ok(people)
+}
+
+/// 全部 selection 副本的对象地址。
+fn selection_objects(
+    process: &Process,
+    plugin: &Module,
+    layout: &Layout,
+) -> Result<Vec<u64>, SnapshotError> {
+    let selection = layout
+        .selection
+        .as_ref()
+        .ok_or_else(|| SnapshotError::rejected("布局未放置 selection"))?;
+    let vtables = rtti::vtables(process, plugin, &selection.class);
+    if vtables.is_empty() {
+        return Err(SnapshotError::rejected("未找到 selection 类"));
+    }
+    Ok(rtti::objects(process, plugin, &vtables)
+        .map_err(SnapshotError::failed)?
+        .into_values()
+        .flatten()
+        .collect())
+}
+
+/// 读一份副本的 26 槽与在用 tactic block；非己队副本（多数槽不是己队球员）或
+/// 已失效对象（槽块读不出）返回 None。list/block 读不出时 block 记 0，仅影响分组。
+fn read_copy(
+    process: &Process,
+    selection: &SelectionLayout,
+    tactics: &TacticsLayout,
+    object: u64,
+    people: &HashMap<u32, u32>,
+) -> Result<Option<Copy>, SnapshotError> {
+    let index_at = selection
+        .list
+        .saturating_add(tactics.current.saturating_sub(tactics.tactics));
+    let block = match process.read_bytes(object + selection.list, 24) {
+        Ok(header) => {
+            let word = |i: usize| {
+                u64::from_le_bytes(header[i * 8..i * 8 + 8].try_into().expect("8 bytes"))
+            };
+            let (begin, end) = (word(0), word(1));
+            if begin == 0 || end <= begin || (end - begin) % 8 != 0 || end - begin > 24 * 8 {
+                0
+            } else {
+                match process.read_bytes(begin, (end - begin) as usize) {
+                    Ok(bytes) => {
+                        let blocks: Vec<u64> = bytes
+                            .as_chunks::<8>()
+                            .0
+                            .iter()
+                            .map(|chunk| u64::from_le_bytes(*chunk))
+                            .collect();
+                        let index = process
+                            .read_bytes(object + index_at, 1)
+                            .map(|bytes| bytes[0])
+                            .unwrap_or(0);
+                        blocks
+                            .get(usize::from(index))
+                            .or(blocks.first())
+                            .copied()
+                            .unwrap_or(0)
+                    }
+                    Err(_) => 0,
+                }
+            }
+        }
+        Err(_) => 0,
+    };
+    let Ok(raw) = process.read_bytes(object + selection.slots, SLOTS * 4) else {
+        return Ok(None);
+    };
+    let slots = slots_of(raw.as_slice().try_into().expect("104 bytes"));
+    let filled = slots.iter().filter(|&&slot| slot != EMPTY).count();
+    let ours = slots
+        .iter()
+        .filter(|slot| people.contains_key(slot))
+        .count();
+    if filled == 0 || 2 * ours <= filled {
+        return Ok(None);
+    }
+    Ok(Some(Copy {
+        address: object + selection.slots,
+        block,
+        slots,
+    }))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeGroup {
+    pub block: String,
+    pub copies: usize,
+    pub eleven: Vec<String>,
+    pub subs: Vec<String>,
+    pub addresses: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeReport {
+    pub known_build: bool,
+    pub can_write: bool,
+    pub club: String,
+    pub game_date: Option<String>,
+    pub loads: Option<u64>,
+    pub groups: Vec<ProbeGroup>,
+}
+
+/// 副本分组：键为（在用 tactic block，前 11 槽 person ids）。
+type Groups = HashMap<(u64, [u32; STARTERS]), Vec<Copy>>;
+
+/// 全部己队副本按（在用 tactic block，前 11 槽 person ids）分组；同战术的多份副本归一组。
+fn scan_groups(
+    process: &Process,
+    plugin: &Module,
+    layout: &Layout,
+    people: &HashMap<u32, u32>,
+) -> Result<Groups, SnapshotError> {
+    let (Some(selection), Some(tactics)) = (&layout.selection, &layout.tactics) else {
+        return Err(SnapshotError::rejected("布局未放置 selection/tactics"));
+    };
+    let mut groups: Groups = HashMap::new();
+    for object in selection_objects(process, plugin, layout)? {
+        if let Some(copy) = read_copy(process, selection, tactics, object, people)? {
+            let eleven: [u32; STARTERS] = copy.slots[..STARTERS].try_into().expect("11 slots");
+            groups.entry((copy.block, eleven)).or_default().push(copy);
+        }
+    }
+    Ok(groups)
+}
+
+/// 诊断：列出己队全部 selection 副本及其分组（不写内存）。
+pub fn probe(game: &mut Game) -> Result<ProbeReport, SnapshotError> {
+    let layout = layout_27()?;
+    let process = Process::open_read(game.pid).map_err(SnapshotError::failed)?;
+    let can_write = Process::open_read_write(game.pid).is_ok();
+    let plugin = game_plugin(&process)?;
+    let people = people_uids(&process, game, &layout)?;
+    let names: HashMap<u32, &str> = game
+        .players
+        .iter()
+        .map(|player| (player.uid, player.name.as_str()))
+        .collect();
+    let label = |person: &u32| {
+        people
+            .get(person)
+            .and_then(|uid| names.get(uid))
+            .map_or_else(|| format!("person:{person}"), |name| (*name).to_owned())
+    };
+
+    let mut groups: Vec<ProbeGroup> = scan_groups(&process, &plugin, &layout, &people)?
+        .into_iter()
+        .map(|((block, _), copies)| ProbeGroup {
+            block: format!("{block:#x}"),
+            copies: copies.len(),
+            eleven: copies[0].slots[..STARTERS].iter().map(label).collect(),
+            subs: copies[0].slots[STARTERS..STARTERS + 9]
+                .iter()
+                .filter(|&&slot| slot != EMPTY)
+                .map(label)
+                .collect(),
+            addresses: copies
+                .iter()
+                .map(|copy| format!("{:#x}", copy.address))
+                .collect(),
+        })
+        .collect();
+    groups.sort_by_key(|group| std::cmp::Reverse(group.copies));
+    Ok(ProbeReport {
+        known_build: game.session.known_build(),
+        can_write,
+        club: format!("{} ({})", game.club.name, game.club.uid),
+        game_date: crate::snapshot::fmt_date(game.session.game_date()),
+        loads: game.loads(),
+        groups,
+    })
 }
 
 #[cfg(test)]
