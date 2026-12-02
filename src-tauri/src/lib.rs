@@ -14,6 +14,7 @@ pub fn run() {
             snapshot::snapshot_fixtures,
             snapshot::snapshot_details,
             snapshot::search_players,
+            snapshot::role_catalog,
             bridge_status,
             bridge_setup_now
         ])

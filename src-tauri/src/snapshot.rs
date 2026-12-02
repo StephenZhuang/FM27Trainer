@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use fmlibre_core::{
     sort_players, Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerFilter, PlayerOrder,
-    PlayerSummary, SquadMember, ATTRIBUTE_GROUPS, POSITIONS,
+    PlayerSummary, Role, ScoutPosition, SquadMember, ATTRIBUTE_GROUPS, PERSONALITY, POSITIONS,
+    ROLES, SCOUT_POSITIONS,
 };
 use serde::Serialize;
 use tauri::State;
@@ -363,6 +364,38 @@ pub async fn search_players(
     })
     .await
     .map_err(SnapshotError::failed)?
+}
+
+/// 规则引擎所需的静态权重表：位置 / 性格 / 属性分组 / 角色 / 搜索位置。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogSnapshot {
+    pub positions: Vec<&'static str>,
+    pub personality: Vec<&'static str>,
+    pub attribute_groups: Vec<(&'static str, Vec<&'static str>)>,
+    pub roles: Vec<&'static Role>,
+    pub scout_positions: Vec<&'static ScoutPosition>,
+}
+
+fn read_catalog() -> CatalogSnapshot {
+    CatalogSnapshot {
+        positions: POSITIONS.to_vec(),
+        personality: PERSONALITY.to_vec(),
+        attribute_groups: ATTRIBUTE_GROUPS
+            .iter()
+            .map(|(group, keys)| (*group, keys.to_vec()))
+            .collect(),
+        roles: ROLES.iter().collect(),
+        scout_positions: SCOUT_POSITIONS.iter().collect(),
+    }
+}
+
+/// 纯静态表，不依赖游戏会话，游戏未运行时也可调用。
+#[tauri::command]
+pub async fn role_catalog() -> Result<CatalogSnapshot, SnapshotError> {
+    tauri::async_runtime::spawn_blocking(read_catalog)
+        .await
+        .map_err(SnapshotError::failed)
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ export const api = {
   fixtures: () => call("snapshot_fixtures"),
   details: () => call("snapshot_details"),
   search: (filter = {}, order = {}, limit) => call("search_players", { filter, order, limit }),
+  catalog: () => call("role_catalog"),
   bridgeStatus: () => call("bridge_status"),
   bridgeSetup: () => call("bridge_setup_now"),
 };
