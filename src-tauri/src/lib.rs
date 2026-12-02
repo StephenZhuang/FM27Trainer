@@ -108,6 +108,7 @@ mod imp {
         })
     }
 
+    // TODO(Phase 2): 打包后需改为经 AppHandle 解析资源目录，CARGO_MANIFEST_DIR 仅在开发期有效
     fn files_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/macos")
     }
