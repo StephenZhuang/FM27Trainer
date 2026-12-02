@@ -907,13 +907,13 @@ git commit -m "feat: macOS 桥接构建脚本与桥接设置命令"
 
 **Files:** 无（运行与验收）
 
-- [ ] **Step 1: 推送功能分支**
+- [x] **Step 1: 推送功能分支**
 
 ```bash
 git push -u origin feature/phase0-foundation
 ```
 
-- [ ] **Step 2: 退出 Steam**
+- [x] **Step 2: 退出 Steam**
 
 ```bash
 osascript -e 'quit app "Steam"'
@@ -922,35 +922,37 @@ pgrep -x steam_osx && echo "仍在运行" || echo "Steam 已退出"
 ```
 Expected: `Steam 已退出`。（若仍在运行，请用户手动退出。）
 
-- [ ] **Step 3: 启动开发应用**
+- [x] **Step 3: 启动开发应用**
 
 Run（后台，`timeout` 7200000）: `npm run tauri dev`
 Expected: 窗口出现「FM27 助教」。
 
-- [ ] **Step 4: 设置桥接**
+- [x] **Step 4: 设置桥接**
 
 在应用内点击「设置桥接（需先退出 Steam）」。
 Expected: 状态显示「已就绪」；若显示 `Steam is running ...`，退出 Steam 后重试；若显示 `NoLibrary`，确认 Step 6（Task 6）产物存在。
 
-- [ ] **Step 5: 启动游戏并读档**
+- [x] **Step 5: 启动游戏并读档**
 
 用户在 Steam 中启动 FM27，加载生涯存档（庄 龙-约克城），进入游戏主界面。
 
-- [ ] **Step 6: 读取阵容**
+- [x] **Step 6: 读取阵容**
 
 在应用内点击「读取阵容」。
 Expected:
 - 状态行显示「俱乐部名 · 游戏日期 · N 人」，N ≥ 20；
 - JSON 中每人 `details` 含属性（`attributes`）、状态（`condition`/`matchSharpness`/`morale`）、合同（`contract`）。
 
-- [ ] **Step 7: 记录验收结果**
+macOS 验收：2026-12-02 · 约克城足球俱乐部 · 35 人 · 游戏日期 2034-08-18
+
+- [x] **Step 7: 记录验收结果**
 
 在本计划文件勾选本任务各步骤，并在 Step 6 后追加一行记录：
 ```
 macOS 验收：<日期> · <俱乐部> · <N 人> · 游戏日期 <日期>
 ```
 
-- [ ] **Step 8: 提交验收记录**
+- [x] **Step 8: 提交验收记录**
 
 ```bash
 git add docs/superpowers/plans/2026-12-02-fm27-phase0-foundation.md
