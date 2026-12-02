@@ -50,4 +50,25 @@ describe("contractAdvice", () => {
     const advice = contractAdvice(squad, { today, thresholds: strict });
     expect(advice.some((row) => row.uid === 102)).toBe(false);
   });
+
+  it("34 岁边缘且身价可观（合同 10 个月）→ 卖", () => {
+    const saleCandidate = {
+      ...squad[0],
+      uid: 201,
+      age: 34,
+      squadStatus: 5,
+      transferValue: 2_000_000,
+      contractExpires: "2035-06-30",
+    };
+    const advice = contractAdvice([...squad, saleCandidate], { today, thresholds: t });
+    expect(advice.find((row) => row.uid === 201).tag).toBe("sell");
+  });
+
+  it("续约月数边界：恰好 12 个月可续，13 个月不出现", () => {
+    const onLine = { ...squad[0], uid: 202, age: 28, squadStatus: 3, contractExpires: "2035-08-31" };
+    const offLine = { ...squad[0], uid: 203, age: 28, squadStatus: 3, contractExpires: "2035-09-30" };
+    const advice = contractAdvice([onLine, offLine], { today, thresholds: t });
+    expect(advice.find((row) => row.uid === 202).tag).toBe("renew");
+    expect(advice.some((row) => row.uid === 203)).toBe(false);
+  });
 });
