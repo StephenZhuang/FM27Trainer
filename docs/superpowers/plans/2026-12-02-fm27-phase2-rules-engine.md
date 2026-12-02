@@ -436,18 +436,16 @@ describe("availability（红黄警）", () => {
 });
 
 describe("positionDepth（位置深度图）", () => {
-  it("按 fit 降序且只含可打（评分≥10）者", () => {
-    const squad = players.map((player) => ({
-      ...player,
-      fit: Object.fromEntries(
-        ["dc", "mc", "st"].map((pos) => [pos, fitFor(player, pos, catalog)]),
-      ),
-    }));
+  it("过滤不可打与无 fit 者，按 fit 降序、并列按能力降序", () => {
+    const squad = [
+      { uid: 1, currentAbility: 150, positionRatings: { st: 18 }, fit: { st: 60 } },
+      { uid: 2, currentAbility: 140, positionRatings: { st: 15 }, fit: { st: 60 } },
+      { uid: 3, currentAbility: 160, positionRatings: { st: 12 }, fit: { st: 30 } },
+      { uid: 4, currentAbility: 170, positionRatings: { st: 9 }, fit: { st: 90 } },
+      { uid: 5, currentAbility: 180, positionRatings: { st: 16 }, fit: { st: null } },
+    ];
     const depth = positionDepth(squad, "st");
-    expect(depth.length).toBeGreaterThan(0);
-    for (let i = 1; i < depth.length; i += 1) {
-      expect(depth[i - 1].fit.st).toBeGreaterThanOrEqual(depth[i].fit.st);
-    }
+    expect(depth.map((player) => player.uid)).toEqual([1, 2, 3]);
   });
 });
 ```
@@ -531,7 +529,7 @@ export function availability(member, thresholds = DEFAULTS) {
 }
 
 // 位置深度图：可打该位置（位置评分 ≥ minRating）的球员按 fit 降序。
-// 入参 squad 元素需带 fit 对象（uid → {position: fit}，见 calculateFits）。
+// 入参 squad 元素需带 fit 对象（{position: fit}，见 calculateFits）。
 export function positionDepth(squad, position, thresholds = DEFAULTS) {
   return squad
     .filter((player) => (player.positionRatings?.[position] ?? 0) >= thresholds.minRating)
