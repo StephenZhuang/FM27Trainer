@@ -73,7 +73,7 @@ function rotationBonus(player, thresholds, rotation) {
     player.potentialAbility - player.currentAbility >= thresholds.wonderGap;
   if (youngHighPotential) bonus += 8 * t;
   if (player.member.matchSharpness / 100 < thresholds.sharpWarn) bonus += 6 * t;
-  return bonus;
+  return Math.min(8, bonus);
 }
 
 function assign(rows, used, eligible, rank, skipFilled = false) {
