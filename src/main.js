@@ -281,9 +281,11 @@ async function initFixtureMode(data) {
 }
 
 // fixture 模式自包含（catalog 内嵌 offline.json），不依赖 Tauri；也用于浏览器直接打开 dev URL 预览。
+// 注意：动态 import JSON 不能带 { with: { type: "json" } }——Vite dev 返回 text/javascript，
+// 浏览器按 JSON module 校验会拒绝；Vite 会自行把 JSON 编译为 JS 模块。
 async function boot() {
   if (new URLSearchParams(location.search).has("fixture")) {
-    const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+    const data = (await import("./fixtures/offline.json")).default;
     catalog = data.catalog;
     await initFixtureMode(data);
     return;
