@@ -263,8 +263,7 @@ async function ensureCatalog() {
   }
 }
 
-async function initFixtureMode() {
-  const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+async function initFixtureMode(data) {
   lastStatus = "ready";
   derived = deriveState({
     status: "ready",
@@ -281,12 +280,15 @@ async function initFixtureMode() {
   renderAll();
 }
 
+// fixture 模式自包含（catalog 内嵌 offline.json），不依赖 Tauri；也用于浏览器直接打开 dev URL 预览。
 async function boot() {
-  await ensureCatalog();
   if (new URLSearchParams(location.search).has("fixture")) {
-    await initFixtureMode();
+    const data = (await import("./fixtures/offline.json", { with: { type: "json" } })).default;
+    catalog = data.catalog;
+    await initFixtureMode(data);
     return;
   }
+  await ensureCatalog();
   poller.start();
 }
 boot().catch((error) => console.error(error));

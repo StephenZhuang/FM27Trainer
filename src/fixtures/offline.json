@@ -1,4 +1,24 @@
 {
+  "catalog": {
+    "positions": ["gk", "sw", "dl", "dc", "dr", "dm", "ml", "mc", "mr", "aml", "amc", "amr", "st", "wbl", "wbr"],
+    "personality": ["adaptability", "ambition", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament", "controversy"],
+    "attributeGroups": [["hidden", ["consistency", "dirtiness", "important_matches", "injury_proneness", "versatility"]]],
+    "roles": [
+      { "key": "cf", "phase": "inPossession", "line": "striker", "keyAttributes": ["finishing", "off_the_ball", "anticipation", "composure"], "otherAttributes": ["technique", "first_touch", "acceleration"] },
+      { "key": "af", "phase": "inPossession", "line": "striker", "keyAttributes": ["finishing", "acceleration", "off_the_ball"], "otherAttributes": ["composure", "technique", "pace"] },
+      { "key": "dlp", "phase": "inPossession", "line": "centralMidfield", "keyAttributes": ["passing", "vision", "decisions", "technique"], "otherAttributes": ["composure", "work_rate", "stamina"] },
+      { "key": "cm", "phase": "inPossession", "line": "centralMidfield", "keyAttributes": ["passing", "tackling", "work_rate", "decisions"], "otherAttributes": ["vision", "stamina", "technique"] },
+      { "key": "bpd", "phase": "inPossession", "line": "centreBack", "keyAttributes": ["marking", "tackling", "heading", "positioning", "jumping_reach", "strength"], "otherAttributes": ["concentration", "anticipation", "composure", "decisions", "bravery", "pace"] },
+      { "key": "s", "phase": "outOfPossession", "line": "striker", "keyAttributes": ["off_the_ball", "anticipation", "acceleration"], "otherAttributes": ["finishing", "composure", "pace"] },
+      { "key": "bwm", "phase": "outOfPossession", "line": "centralMidfield", "keyAttributes": ["tackling", "work_rate", "stamina"], "otherAttributes": ["anticipation", "decisions", "aggression"] },
+      { "key": "dc", "phase": "outOfPossession", "line": "centreBack", "keyAttributes": ["marking", "tackling", "positioning", "concentration"], "otherAttributes": ["heading", "strength", "anticipation", "bravery"] }
+    ],
+    "scoutPositions": [
+      { "key": "dc", "lines": ["centreBack"] },
+      { "key": "mc", "lines": ["centralMidfield", "attackingMidfield", "defensiveMidfield"] },
+      { "key": "st", "lines": ["striker"] }
+    ]
+  },
   "squad": {
     "gameDate": "2034-08-18",
     "knownBuild": true,
