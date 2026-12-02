@@ -10,8 +10,10 @@ export class Poller {
     this.lightTimer = 0;
     this.midTimer = 0;
     this.collapsed = false;
+    this.stopped = false;
     this.lightBusy = false;
     this.midBusy = false;
+    this.midPending = false;
     this.heavy = null;
     this.loads = null;
     this.gameDate = null;
@@ -25,16 +27,24 @@ export class Poller {
   }
 
   emit() {
-    for (const listener of this.listeners) listener(this.state);
+    for (const listener of this.listeners) {
+      try {
+        listener(this.state);
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 
   start() {
+    this.stopped = false;
     this.scheduleLight();
     this.scheduleMid();
     void this.refreshLight();
   }
 
   stop() {
+    this.stopped = true;
     clearTimeout(this.lightTimer);
     clearTimeout(this.midTimer);
   }
@@ -47,17 +57,25 @@ export class Poller {
 
   scheduleLight(delay) {
     clearTimeout(this.lightTimer);
+    if (this.stopped) return;
     this.lightTimer = setTimeout(async () => {
-      await this.refreshLight();
-      this.scheduleLight();
+      try {
+        await this.refreshLight();
+      } finally {
+        if (!this.stopped) this.scheduleLight();
+      }
     }, delay ?? (this.collapsed ? LIGHT_COLLAPSED_MS : LIGHT_MS));
   }
 
   scheduleMid() {
     clearTimeout(this.midTimer);
+    if (this.stopped) return;
     this.midTimer = setTimeout(async () => {
-      await this.refreshMid();
-      this.scheduleMid();
+      try {
+        await this.refreshMid();
+      } finally {
+        if (!this.stopped) this.scheduleMid();
+      }
     }, MID_MS);
   }
 
@@ -89,7 +107,10 @@ export class Poller {
   }
 
   async refreshMid() {
-    if (this.midBusy) return;
+    if (this.midBusy) {
+      this.midPending = true;
+      return;
+    }
     this.midBusy = true;
     try {
       const [tactics, finances, fixtures, details] = await Promise.allSettled([
@@ -102,16 +123,26 @@ export class Poller {
       this.emit();
     } finally {
       this.midBusy = false;
+      if (this.midPending) {
+        this.midPending = false;
+        void this.refreshMid();
+      }
     }
   }
 
   async search(filter = {}, order = {}, limit) {
-    if (this.heavy && Date.now() - this.heavy.at < HEAVY_TTL_MS && this.heavy.gameDate === this.gameDate) {
-      return this.heavy.data;
+    const key = JSON.stringify([filter, order, limit]);
+    if (
+      this.heavy &&
+      Date.now() - this.heavy.at < HEAVY_TTL_MS &&
+      this.heavy.gameDate === this.gameDate &&
+      this.heavy.key === key
+    ) {
+      return { ok: true, data: this.heavy.data };
     }
     const result = await api.search(filter, order, limit);
     if (result.ok) {
-      this.heavy = { at: Date.now(), gameDate: this.gameDate, data: result.data };
+      this.heavy = { at: Date.now(), gameDate: this.gameDate, key, data: result.data };
     }
     return result;
   }

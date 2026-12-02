@@ -70,19 +70,25 @@ document.querySelector("#bridge-check").addEventListener("click", async () => {
   }
 });
 
-document.querySelector("#bridge-setup").addEventListener("click", async () => {
+document.querySelector("#bridge-setup").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
   bridgeStatusEl.textContent = "设置中…";
-  const result = await api.bridgeSetup();
-  if (!result.ok) {
-    bridgeStatusEl.textContent = result.message;
-    return;
-  }
-  const info = result.data;
-  if (info === null) {
-    bridgeStatusEl.textContent = "Windows 无需桥接";
-  } else if (info.ready) {
-    bridgeStatusEl.textContent = "已就绪";
-  } else {
-    bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+  try {
+    const result = await api.bridgeSetup();
+    if (!result.ok) {
+      bridgeStatusEl.textContent = result.message;
+      return;
+    }
+    const info = result.data;
+    if (info === null) {
+      bridgeStatusEl.textContent = "Windows 无需桥接";
+    } else if (info.ready) {
+      bridgeStatusEl.textContent = "已就绪";
+    } else {
+      bridgeStatusEl.textContent = `未就绪：${info.launchOption}`;
+    }
+  } finally {
+    button.disabled = false;
   }
 });
