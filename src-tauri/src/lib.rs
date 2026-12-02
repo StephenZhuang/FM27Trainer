@@ -19,7 +19,8 @@ async fn snapshot_preview() -> Result<Value, String> {
 fn read_snapshot() -> Result<Value, String> {
     let pid = find_game(None).map_err(|err| err.to_string())?;
     let process = Process::open_read(pid).map_err(|err| err.to_string())?;
-    let session = Session::connect(process, ArraySource::ProfileFirst).map_err(|err| err.to_string())?;
+    let session =
+        Session::connect(process, ArraySource::ProfileFirst).map_err(|err| err.to_string())?;
     let players = PlayerIndex::new(session.players().map_err(|err| err.to_string())?);
     let staff = session.staff().map_err(|err| err.to_string())?;
     let human_clubs: Vec<u32> = staff
@@ -44,7 +45,9 @@ fn read_snapshot() -> Result<Value, String> {
         let Some(summary) = players.get(member.uid) else {
             continue;
         };
-        let details = session.player_details(summary).map_err(|err| err.to_string())?;
+        let details = session
+            .player_details(summary)
+            .map_err(|err| err.to_string())?;
         squad.push(json!({
             "member": member,
             "summary": summary,
