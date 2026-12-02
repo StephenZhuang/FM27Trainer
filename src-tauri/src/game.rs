@@ -5,7 +5,7 @@ use fmlibre_mem::Process;
 use serde::Serialize;
 
 /// 结构化错误：前端据 kind 进入等待态（"noGame" 游戏未运行 / "noSave" 未读档或不支持 /
-/// "failed" 读取失败）。
+/// "failed" 读取失败（丢弃会话）/ "rejected" 请求或游戏状态不满足（保留会话））。
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotError {
@@ -34,6 +34,13 @@ impl SnapshotError {
     pub fn failed(message: impl ToString) -> Self {
         Self {
             kind: FAILED,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn rejected(message: impl ToString) -> Self {
+        Self {
+            kind: "rejected",
             message: message.to_string(),
         }
     }

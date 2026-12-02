@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use fmlibre_core::{
     sort_players, Buyer, ClubTactic, Finances, FmDate, PlayerDetails, PlayerFilter, PlayerOrder,
-    PlayerSummary, Role, ScoutPosition, ScoutRequest, Scouted, SquadMember, ATTRIBUTE_GROUPS,
-    PERSONALITY, POSITIONS, ROLES, SCOUT_POSITIONS,
+    PlayerSummary, Role, ScoutError, ScoutPosition, ScoutRequest, Scouted, SquadMember,
+    ATTRIBUTE_GROUPS, PERSONALITY, POSITIONS, ROLES, SCOUT_POSITIONS,
 };
 use serde::Serialize;
 use tauri::State;
@@ -419,7 +419,12 @@ fn read_scout(game: &mut Game, request: &ScoutRequest) -> Result<Scouted, Snapsh
             &game.clubs,
             &game.human_clubs,
         )
-        .map_err(|err| SnapshotError::failed(err.to_string()))
+        .map_err(|err| match err {
+            // Memory 类错误说明会话可能已失效，丢会话下次重建；其余（无战术 / 请求校验）
+            // 是逻辑错误，重建也无效，保留会话。
+            ScoutError::Memory(_) => SnapshotError::failed(err.to_string()),
+            _ => SnapshotError::rejected(err.to_string()),
+        })
 }
 
 #[tauri::command]
