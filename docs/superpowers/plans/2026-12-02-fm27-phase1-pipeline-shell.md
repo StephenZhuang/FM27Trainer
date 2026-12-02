@@ -671,6 +671,12 @@ git add src-tauri/src/snapshot.rs src-tauri/src/lib.rs
 git commit -m "feat: add mid-tier snapshot commands for tactics, finances, fixtures and details"
 ```
 
+> 质量审查备注（2026-12-02）：`read_fixtures` 的 `available` 与 `wage_room` 字段注释已补
+> （available=false 表示单卡降级、days 为空；wage_room 任一侧读不到为 null）。
+> `read_details` 中 `player_details` 单点失败保持整体失败（`failed` → 丢弃会话重连），
+> 不做逐人跳过——语义简单且与 with_game 的失败处理一致，单卡降级由 available /
+> Option 字段承担。
+
 ---
 
 ### Task 4: 重量命令 search_players（转会全库搜索）
