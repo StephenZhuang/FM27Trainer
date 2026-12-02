@@ -353,11 +353,10 @@ fn squad_player(summary: &PlayerSummary, member: &SquadMember) -> RosterPlayer {
 }
 
 pub fn read_squad(game: &mut Game) -> Result<SquadSnapshot, SnapshotError> {
-    let teams = game.session.club_teams(&game.club, &game.players).map_err(SnapshotError::failed)?;
-    let senior = teams
-        .iter()
-        .find(|team| team.index == 0)
-        .ok_or_else(|| SnapshotError::failed("俱乐部没有高级球队"))?;
+    let senior = game
+        .session
+        .club_team_at(&game.club, 0, &game.players)
+        .map_err(SnapshotError::failed)?;
     let mut squad = Vec::with_capacity(senior.players.len());
     for member in &senior.players {
         if let Some(summary) = game.players.get(member.uid) {
@@ -454,6 +453,10 @@ npm run tauri dev > /tmp/fm27-phase1-dev.log 2>&1 &
 git add src-tauri/src/snapshot.rs src-tauri/src/lib.rs src/main.js
 git commit -m "feat: replace preview with light squad snapshot command"
 ```
+
+> 质量审查备注（2026-12-02）：`read_squad` 初版（fbb9ef2）用 `club_teams` 读取全部梯队，
+> 轻量轮询下存在 U21/U18 读放大；审查后改为 `club_team_at(&club, 0, …)`（上文代码已更新），
+> 该修正随 Task 3 的第一个提交落地。Task 3 的 `read_details` 同样直接采用单队读取。
 
 ---
 
@@ -594,11 +597,10 @@ pub struct DetailsSnapshot {
 }
 
 pub fn read_details(game: &mut Game) -> Result<DetailsSnapshot, SnapshotError> {
-    let teams = game.session.club_teams(&game.club, &game.players).map_err(SnapshotError::failed)?;
-    let senior = teams
-        .iter()
-        .find(|team| team.index == 0)
-        .ok_or_else(|| SnapshotError::failed("俱乐部没有高级球队"))?;
+    let senior = game
+        .session
+        .club_team_at(&game.club, 0, &game.players)
+        .map_err(SnapshotError::failed)?;
     let mut players = Vec::with_capacity(senior.players.len());
     for member in &senior.players {
         if let Some(summary) = game.players.get(member.uid) {
